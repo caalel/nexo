@@ -12,13 +12,24 @@
     "start": "node dist/main.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "oxlint src/ test/",
-    "typecheck": "tsc --noEmit --incremental false"
+    "lint": "oxlint src/ test/ scripts/ prisma.config.ts",
+    "typecheck": "tsc --noEmit --incremental false",
+    "prisma:generate": "prisma generate",
+    "prisma:validate": "prisma validate",
+    "prebuild": "npm run prisma:generate",
+    "predev": "npm run prisma:generate",
+    "pretest": "npm run prisma:generate",
+    "pretest:watch": "npm run prisma:generate",
+    "pretypecheck": "npm run prisma:generate",
+    "db:check": "npm run build && node --env-file=../../.env scripts/check-database.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.8",
     "@nestjs/core": "^11.2.8",
     "@nestjs/platform-express": "^11.2.8",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "pg": "8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   },
@@ -27,13 +38,14 @@
     "@nestjs/schematics": "^11.1.0",
     "@nestjs/testing": "^11.2.8",
     "@swc/core": "^1.15.0",
-    "unplugin-swc": "^2.0.0",
     "@types/express": "^5.0.0",
     "@types/node": "^22.0.0",
     "@types/supertest": "^7.0.0",
     "oxlint": "^1.89.0",
+    "prisma": "7.10.1",
     "supertest": "^7.0.0",
     "typescript": "~5.9.3",
+    "unplugin-swc": "^2.0.0",
     "vitest": "^5.0.5"
   }
 }
