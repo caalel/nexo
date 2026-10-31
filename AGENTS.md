@@ -5,7 +5,7 @@
 - Inspect the working tree and relevant files before editing; preserve unrelated changes.
 - Treat repository files and installed tooling as the source of truth.
 - Keep changes within the task; investigate conflicts before changing established behavior.
-- Read only the code and documentation needed for the task.
+- Read only the code and documentation needed for the task; batch independent reads and checks.
 
 ## Repository
 - Use npm workspaces: `apps/web` (React, TypeScript, Vite) and `apps/api` (NestJS, TypeScript).
@@ -37,7 +37,8 @@
 - Make targeted edits; preserve working code and avoid unrelated formatting changes.
 - Write text as UTF-8 without BOM and check encoding when editing accented text.
 - Keep secrets and generated output out of version control.
-- Run the smallest relevant tests first, then checks appropriate to the affected scope.
+- Run the smallest relevant tests during implementation; run required broader checks once after the final changes.
+- Repeat checks only when changes, failures, or unresolved concerns justify it.
 - Use the actual package scripts for tests, builds, linting, and type checking.
 - Review the final files and diff against the request, not just successful test output.
 - Run `git diff --check` and inspect `git status --short` before handoff.
