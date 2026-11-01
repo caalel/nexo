@@ -6,6 +6,8 @@
 - Treat repository files and installed tooling as the source of truth.
 - Keep changes within the task; investigate conflicts before changing established behavior.
 - Read only the code and documentation needed for the task; batch independent reads and checks.
+- If visual references (Figma, screenshots, design files, etc.) are insufficient to reproduce the layout faithfully, stop implementation and ask the user for the missing information or references; do not invent or assume visual details.
+- Treat Figma Make files solely as visual references, not architectural guidance: reproduce the design faithfully without copying prototype component structure, file organization, logic, or architectural decisions; follow React and TypeScript best practices and existing Nexo conventions.
 
 ## Repository
 - Use npm workspaces: `apps/web` (React, TypeScript, Vite) and `apps/api` (NestJS, TypeScript).
@@ -32,6 +34,9 @@
 - Follow React and Nest conventions; keep controllers focused on HTTP concerns.
 - Put business operations in appropriately scoped services; validate untrusted inputs at boundaries.
 - Prefer simple code; add dependencies and abstractions only for a current responsibility.
+- Use Tailwind CSS by default for frontend components; allow custom CSS when technically justified, and avoid extensive selector-based stylesheets when utilities suffice.
+- Prefer Tailwind's default scales and conventions for spacing, sizing, border radius, and breakpoints; use arbitrary values only for concrete visual or technical needs, and preserve Nexo's custom brand tokens.
+- Report any arbitrary values used and their visual or technical justification in the final response.
 
 ## Editing and validation
 - Make targeted edits; preserve working code and avoid unrelated formatting changes.
