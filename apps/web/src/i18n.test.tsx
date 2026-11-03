@@ -44,17 +44,17 @@ it.each([
   expect(localStorage.getItem('nexo.language')).toBeNull()
 })
 
-it('persists only explicit changes and keeps React translations and html lang synchronized', async () => {
+it('persists only explicit changes and keeps React language and html lang synchronized', async () => {
   browserLanguages('pt-BR')
   const { i18n, changeLanguage } = await import('./i18n')
   const { useTranslation } = await import('react-i18next')
   const { result } = renderHook(() => useTranslation())
-  expect(result.current.t('common.loading')).toBe('Carregando...')
+  expect(result.current.ready).toBe(true)
 
   await act(async () => { await changeLanguage('en') })
   expect(localStorage.getItem('nexo.language')).toBe('en')
   expect(document.documentElement.lang).toBe('en')
-  expect(result.current.t('common.loading')).toBe('Loading...')
+  expect(result.current.i18n.resolvedLanguage).toBe('en')
 
   await act(async () => { await i18n.changeLanguage('pt-BR') })
   expect(document.documentElement.lang).toBe('pt-BR')

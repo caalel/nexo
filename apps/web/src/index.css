@@ -1,15 +1,31 @@
 @import 'tailwindcss';
 
 @theme static {
-  --color-*: initial;
   --color-nexo-bg: #1D2A3B;
   --color-nexo-surface: #283A52;
   --color-nexo-text: #CFE1FF;
   --color-nexo-muted: #AFC4DD;
   --color-nexo-accent: #8FB5F0;
   --color-nexo-border: #405672;
+  --color-nexo-error: #FFAAA8;
+  --color-nexo-border-hover: #57708F;
+  --color-nexo-accent-hover: #A2C2F3;
+  --color-nexo-accent-active: #82A9E5;
+  --shadow-nexo-button: 0 7px 20px rgb(8 16 28 / 16%);
+  --animate-enter: enter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
   --font-sans: 'Inter', sans-serif;
   --font-display: 'Manrope', sans-serif;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @layer base {

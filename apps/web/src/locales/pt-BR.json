@@ -1,5 +1,40 @@
 {
   "common": {
-    "loading": "Carregando..."
+    "loading": "Carregando...",
+    "showPassword": "Mostrar {{field}}",
+    "hidePassword": "Ocultar {{field}}",
+    "languageSelector": "Selecionar idioma",
+    "languageMenu": "Idiomas disponíveis"
+  },
+  "signup": {
+    "title": "Vamos começar?",
+    "subtitle": "Crie sua conta no Nexo.",
+    "name": "Nome",
+    "namePlaceholder": "Como podemos te chamar?",
+    "email": "E-mail",
+    "emailPlaceholder": "seu@email.com",
+    "password": "Senha",
+    "confirmPassword": "Confirmar senha",
+    "submit": "Criar minha conta",
+    "pending": "Só um instante...",
+    "created": "Conta criada",
+    "success": "Conta criada! Você já está conectado.",
+    "footer": "Já tem uma conta?",
+    "login": "Entrar",
+    "loginUnavailable": "O login estará disponível em uma próxima etapa.",
+    "errors": {
+      "nameRequired": "Conta pra gente como podemos te chamar.",
+      "emailRequired": "Digite seu e-mail.",
+      "emailInvalid": "Digite um e-mail válido.",
+      "passwordRequired": "Digite sua senha.",
+      "passwordShort": "Use pelo menos 8 caracteres.",
+      "passwordLong": "Use no máximo 128 caracteres.",
+      "confirmationRequired": "Confirme sua senha.",
+      "passwordsMismatch": "As senhas não são iguais.",
+      "emailInUse": "Este e-mail já está cadastrado. Que tal entrar na sua conta?",
+      "rateLimited": "Muitas tentativas. Aguarde um pouco e tente novamente.",
+      "failed": "Não foi possível criar sua conta. Tente novamente.",
+      "network": "Não foi possível conectar. Tente novamente."
+    }
   }
 }

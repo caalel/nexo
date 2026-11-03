@@ -1,5 +1,40 @@
 {
   "common": {
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "showPassword": "Show {{field}}",
+    "hidePassword": "Hide {{field}}",
+    "languageSelector": "Select language",
+    "languageMenu": "Available languages"
+  },
+  "signup": {
+    "title": "Ready to get started?",
+    "subtitle": "Create your Nexo account.",
+    "name": "Name",
+    "namePlaceholder": "What should we call you?",
+    "email": "Email",
+    "emailPlaceholder": "you@email.com",
+    "password": "Password",
+    "confirmPassword": "Confirm password",
+    "submit": "Create my account",
+    "pending": "Just a moment...",
+    "created": "Account created",
+    "success": "Account created! You're already signed in.",
+    "footer": "Already have an account?",
+    "login": "Sign in",
+    "loginUnavailable": "Sign-in will be available in a future step.",
+    "errors": {
+      "nameRequired": "Tell us what we should call you.",
+      "emailRequired": "Enter your email.",
+      "emailInvalid": "Enter a valid email.",
+      "passwordRequired": "Enter your password.",
+      "passwordShort": "Use at least 8 characters.",
+      "passwordLong": "Use no more than 128 characters.",
+      "confirmationRequired": "Confirm your password.",
+      "passwordsMismatch": "The passwords don't match.",
+      "emailInUse": "This email is already registered. How about signing in instead?",
+      "rateLimited": "Too many attempts. Please wait a moment and try again.",
+      "failed": "We couldn't create your account. Please try again.",
+      "network": "Couldn't connect. Please try again."
+    }
   }
 }

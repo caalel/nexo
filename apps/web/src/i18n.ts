@@ -34,8 +34,12 @@ void i18n.use(LanguageDetector).use(initReactI18next).init({
     // Normalize regions before matching to preserve browser preference order.
     convertDetectedLanguage: (language) => {
       const baseLanguage = language.split('-')[0].toLowerCase()
-      if (baseLanguage === 'en') return 'en'
-      if (baseLanguage === 'pt') return 'pt-BR'
+      if (baseLanguage === 'en') {
+        return 'en'
+      }
+      if (baseLanguage === 'pt') {
+        return 'pt-BR'
+      }
       return language
     },
   },
