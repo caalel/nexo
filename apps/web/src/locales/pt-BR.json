@@ -6,6 +6,24 @@
     "languageSelector": "Selecionar idioma",
     "languageMenu": "Idiomas disponíveis"
   },
+  "notFound": {
+    "title": "404 — Página não encontrada"
+  },
+  "login": {
+    "title": "Que bom te ver de novo!",
+    "subtitle": "Entre na sua conta do Nexo.",
+    "email": "E-mail",
+    "emailPlaceholder": "seu@email.com",
+    "password": "Senha",
+    "submit": "Entrar",
+    "footer": "Ainda não tem uma conta?",
+    "signup": "Criar conta",
+    "errors": {
+      "emailRequired": "Digite seu e-mail.",
+      "emailInvalid": "Digite um e-mail válido.",
+      "passwordRequired": "Digite sua senha."
+    }
+  },
   "signup": {
     "title": "Vamos começar?",
     "subtitle": "Crie sua conta no Nexo.",
@@ -21,7 +39,6 @@
     "success": "Conta criada! Você já está conectado.",
     "footer": "Já tem uma conta?",
     "login": "Entrar",
-    "loginUnavailable": "O login estará disponível em uma próxima etapa.",
     "errors": {
       "nameRequired": "Conta pra gente como podemos te chamar.",
       "emailRequired": "Digite seu e-mail.",

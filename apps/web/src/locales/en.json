@@ -6,6 +6,24 @@
     "languageSelector": "Select language",
     "languageMenu": "Available languages"
   },
+  "notFound": {
+    "title": "404 — Page not found"
+  },
+  "login": {
+    "title": "Good to see you again!",
+    "subtitle": "Sign in to your Nexo account.",
+    "email": "Email",
+    "emailPlaceholder": "you@email.com",
+    "password": "Password",
+    "submit": "Sign in",
+    "footer": "Don't have an account yet?",
+    "signup": "Create account",
+    "errors": {
+      "emailRequired": "Enter your email.",
+      "emailInvalid": "Enter a valid email.",
+      "passwordRequired": "Enter your password."
+    }
+  },
   "signup": {
     "title": "Ready to get started?",
     "subtitle": "Create your Nexo account.",
@@ -21,7 +39,6 @@
     "success": "Account created! You're already signed in.",
     "footer": "Already have an account?",
     "login": "Sign in",
-    "loginUnavailable": "Sign-in will be available in a future step.",
     "errors": {
       "nameRequired": "Tell us what we should call you.",
       "emailRequired": "Enter your email.",

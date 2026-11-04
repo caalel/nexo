@@ -1,5 +1,6 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../../i18n'
 import { SignUp } from './signup'
@@ -31,8 +32,8 @@ async function switchToEnglish(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('menuitemradio', { checked: false }))
 }
 
-it('renders accessible registration fields and non-interactive login text', () => {
-  render(<SignUp />)
+it('renders accessible registration fields and a link to login', () => {
+  render(<SignUp />, { wrapper: MemoryRouter })
 
   expect(screen.getByRole('heading')).toBeDefined()
   for (const label of [
@@ -47,15 +48,14 @@ it('renders accessible registration fields and non-interactive login text', () =
     screen.getByLabelText(i18n.t('signup.password'), { exact: true }).getAttribute('autocomplete'),
   ).toBe('new-password')
 
-  const loginText = screen.getByText(i18n.t('signup.login'))
-  expect(loginText.getAttribute('role')).toBeNull()
-  expect(loginText.getAttribute('aria-disabled')).toBeNull()
-  expect(screen.queryByRole('link')).toBeNull()
+  const loginLink = screen.getByRole('link', { name: i18n.t('signup.login') })
+  expect(loginLink.getAttribute('href')).toBe('/login')
+  expect(loginLink.getAttribute('title')).toBeNull()
 })
 
 it('validates required fields and preserves validation state after a language selection', async () => {
   const user = userEvent.setup()
-  render(<SignUp />)
+  render(<SignUp />, { wrapper: MemoryRouter })
 
   await user.click(screen.getByRole('button', { name: i18n.t('signup.submit') }))
 
@@ -91,7 +91,7 @@ it.each([
   },
 ] as const)('rejects invalid password data: $reason', async ({ password, confirmation, field }) => {
   const user = userEvent.setup()
-  render(<SignUp />)
+  render(<SignUp />, { wrapper: MemoryRouter })
   await fillForm(user, password, confirmation)
 
   await user.click(screen.getByRole('button', { name: i18n.t('signup.submit') }))
@@ -106,7 +106,7 @@ it.each([
 
 it('rejects an invalid email and associates the message with the input', async () => {
   const user = userEvent.setup()
-  render(<SignUp />)
+  render(<SignUp />, { wrapper: MemoryRouter })
   await fillForm(user)
 
   const email = screen.getByLabelText(i18n.t('signup.email'))
@@ -124,7 +124,7 @@ it('rejects an invalid email and associates the message with the input', async (
 
 it('shows and hides each password independently', async () => {
   const user = userEvent.setup()
-  render(<SignUp />)
+  render(<SignUp />, { wrapper: MemoryRouter })
 
   await user.click(
     screen.getByRole('button', {
@@ -176,7 +176,7 @@ it('submits through the auth client once while pending, then confirms success wi
   })
   signUp.mockReturnValueOnce(pending)
   const user = userEvent.setup()
-  render(<SignUp />)
+  render(<SignUp />, { wrapper: MemoryRouter })
   await fillForm(user)
 
   await user.click(screen.getByRole('button', { name: i18n.t('signup.submit') }))
@@ -219,7 +219,7 @@ it.each([
     const error = { code, status, message: 'Internal database details' }
     signUp.mockResolvedValueOnce({ data: null, error })
     const user = userEvent.setup()
-    render(<SignUp />)
+    render(<SignUp />, { wrapper: MemoryRouter })
     await fillForm(user)
 
     await user.click(screen.getByRole('button', { name: i18n.t('signup.submit') }))
@@ -240,7 +240,7 @@ it.each([
 it('recovers from network failures so registration can be retried', async () => {
   signUp.mockRejectedValueOnce(new TypeError('Failed to fetch'))
   const user = userEvent.setup()
-  render(<SignUp />)
+  render(<SignUp />, { wrapper: MemoryRouter })
   await fillForm(user)
 
   await user.click(screen.getByRole('button', { name: i18n.t('signup.submit') }))
@@ -254,7 +254,7 @@ it('recovers from network failures so registration can be retried', async () => 
 
 it('supports language selection by keyboard, Escape and closing the menu outside', async () => {
   const user = userEvent.setup()
-  render(<SignUp />)
+  render(<SignUp />, { wrapper: MemoryRouter })
   const trigger = screen.getByRole('button', { name: i18n.t('common.languageSelector') })
 
   trigger.focus()

@@ -1,5 +1,6 @@
 import { useRef, useState, type SubmitEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { authClient } from '../../lib/auth-client'
 import { AuthField } from '../../components/auth-field'
 import { LanguageSelector } from '../../components/language-selector'
@@ -248,12 +249,12 @@ export function SignUp() {
 
         <p className="mt-7 text-left text-sm leading-relaxed text-nexo-muted">
           {t('signup.footer')}{' '}
-          <span
-            title={t('signup.loginUnavailable')}
-            className="font-semibold text-nexo-accent"
+          <Link
+            to="/login"
+            className="font-semibold text-nexo-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent"
           >
             {t('signup.login')}
-          </span>
+          </Link>
         </p>
       </section>
     </main>

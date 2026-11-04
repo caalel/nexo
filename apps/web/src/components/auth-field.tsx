@@ -9,7 +9,7 @@ interface AuthFieldProps {
   placeholder?: string
   autoComplete: string
   error?: string
-  disabled: boolean
+  disabled?: boolean
   onChange: (value: string) => void
 }
 
