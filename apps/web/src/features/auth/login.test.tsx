@@ -6,11 +6,12 @@ import App from '../../App'
 import { i18n } from '../../i18n'
 import { Login } from './login'
 
-const { signIn } = vi.hoisted(() => ({ signIn: vi.fn() }))
-vi.mock('../../lib/auth-client', () => ({ authClient: { signIn: { email: signIn } } }))
+const { signIn, useSession } = vi.hoisted(() => ({ signIn: vi.fn(), useSession: vi.fn() }))
+vi.mock('../../lib/auth-client', () => ({ authClient: { signIn: { email: signIn }, useSession } }))
 
 beforeEach(async () => {
   vi.resetAllMocks()
+  useSession.mockReturnValue({ data: null, isPending: false })
   localStorage.clear()
   await i18n.changeLanguage('pt-BR')
   signIn.mockResolvedValue({ data: { user: { id: 'user-id' } }, error: null })
@@ -130,7 +131,10 @@ it('blocks immediate duplicate submissions, disables the form while pending and 
 
   expect(signIn).toHaveBeenCalledTimes(1)
 
-  await act(async () => complete({ data: { user: { id: 'user-id' } }, error: null }))
+  await act(async () => {
+    useSession.mockReturnValue({ data: { user: { id: 'user-id' } }, isPending: false })
+    complete({ data: { user: { id: 'user-id' } }, error: null })
+  })
 
   expect(window.location.pathname).toBe('/dashboard')
   expect(window.history.length).toBe(historyLength)
