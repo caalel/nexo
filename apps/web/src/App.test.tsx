@@ -1,14 +1,15 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BrowserRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from './i18n'
 import App from './App'
 
-const { useSession } = vi.hoisted(() => ({ useSession: vi.fn() }))
-vi.mock('./lib/auth-client', () => ({ authClient: { useSession } }))
+const { useSession, signOut } = vi.hoisted(() => ({ useSession: vi.fn(), signOut: vi.fn() }))
+vi.mock('./lib/auth-client', () => ({ authClient: { useSession, signOut } }))
 
 beforeEach(() => {
+  vi.resetAllMocks()
   useSession.mockReturnValue({ data: null, isPending: false })
 })
 
@@ -110,3 +111,63 @@ it('recovers a session at dashboard initialization without redirecting before it
   expect(window.location.pathname).toBe('/dashboard')
   expect(window.history.length).toBe(historyLength)
 })
+
+it('signs out through Better Auth, replaces dashboard with login and rejects subsequent protected access', async () => {
+  useSession.mockReturnValue({ data: { user: { id: 'user-id' } }, isPending: false })
+  signOut.mockImplementationOnce(async () => {
+    useSession.mockReturnValue({ data: null, isPending: false })
+    return { data: { success: true }, error: null }
+  })
+  const user = userEvent.setup()
+  window.history.replaceState(null, '', '/dashboard')
+  render(<App />, { wrapper: BrowserRouter })
+  const historyLength = window.history.length
+
+  await user.click(screen.getByRole('button', { name: i18n.t('dashboard.signOut') }))
+
+  expect(signOut).toHaveBeenCalledExactlyOnceWith()
+  expect(window.location.pathname).toBe('/login')
+  expect(window.history.length).toBe(historyLength)
+  expect(screen.getByRole('heading', { name: i18n.t('login.title') })).toBeDefined()
+
+  act(() => {
+    window.history.pushState(null, '', '/dashboard')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+
+  expect(window.location.pathname).toBe('/login')
+  expect(screen.queryByRole('button', { name: i18n.t('dashboard.signOut') })).toBeNull()
+})
+
+it.each(['server', 'network'] as const)(
+  'reports a %s logout failure without redirecting and allows retrying', async (failure) => {
+    useSession.mockReturnValue({ data: { user: { id: 'user-id' } }, isPending: false })
+    const internalMessage = 'Internal session storage details'
+    if (failure === 'server') {
+      signOut.mockResolvedValueOnce({ data: null, error: { message: internalMessage, status: 500 } })
+    } else {
+      signOut.mockRejectedValueOnce(new TypeError(internalMessage))
+    }
+    signOut.mockImplementationOnce(async () => {
+      useSession.mockReturnValue({ data: null, isPending: false })
+      return { data: { success: true }, error: null }
+    })
+    const user = userEvent.setup()
+    window.history.replaceState(null, '', '/dashboard')
+    render(<App />, { wrapper: BrowserRouter })
+    const historyLength = window.history.length
+
+    await user.click(screen.getByRole('button', { name: i18n.t('dashboard.signOut') }))
+
+    expect(window.location.pathname).toBe('/dashboard')
+    expect(window.history.length).toBe(historyLength)
+    expect(screen.getByRole('alert').textContent).toBe(i18n.t('dashboard.signOutFailed'))
+    expect(screen.getByRole('alert').textContent).not.toContain(internalMessage)
+
+    await user.click(screen.getByRole('button', { name: i18n.t('dashboard.signOut') }))
+
+    expect(signOut).toHaveBeenCalledTimes(2)
+    expect(window.location.pathname).toBe('/login')
+    expect(screen.queryByRole('alert')).toBeNull()
+  },
+)

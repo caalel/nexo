@@ -10,7 +10,9 @@
     "title": "404 — Page not found"
   },
   "dashboard": {
-    "placeholder": "Temporary page"
+    "placeholder": "Temporary page",
+    "signOut": "Sign out",
+    "signOutFailed": "We couldn't sign you out. Please try again."
   },
   "login": {
     "title": "Good to see you again!",

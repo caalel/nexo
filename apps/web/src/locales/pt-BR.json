@@ -10,7 +10,9 @@
     "title": "404 — Página não encontrada"
   },
   "dashboard": {
-    "placeholder": "Página provisória"
+    "placeholder": "Página provisória",
+    "signOut": "Sair",
+    "signOutFailed": "Não foi possível sair. Tente novamente."
   },
   "login": {
     "title": "Que bom te ver de novo!",
