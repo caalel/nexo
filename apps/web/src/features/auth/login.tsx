@@ -1,26 +1,52 @@
-import { useState, type SubmitEvent } from 'react'
+import { useRef, useState, type SubmitEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
+import { authClient } from '../../lib/auth-client'
 import { AuthField } from '../../components/auth-field'
 import { LanguageSelector } from '../../components/language-selector'
 import { Wordmark } from '../../components/wordmark'
 
 type Field = 'email' | 'password'
-type ErrorKey = 'emailRequired' | 'emailInvalid' | 'passwordRequired'
-type Errors = Partial<Record<Field, ErrorKey>>
+type ErrorKey =
+  | 'emailRequired'
+  | 'emailInvalid'
+  | 'passwordRequired'
+  | 'invalidCredentials'
+  | 'rateLimited'
+  | 'failed'
+  | 'network'
+type Errors = Partial<Record<Field | 'form', ErrorKey>>
+
+function authError(code: string | undefined, status: number): ErrorKey {
+  if (status === 429) {
+    return 'rateLimited'
+  }
+
+  // Map public error codes instead of exposing raw server messages.
+  return code === 'INVALID_EMAIL_OR_PASSWORD' ? 'invalidCredentials' : 'failed'
+}
 
 export function Login() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const [values, setValues] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState<Errors>({})
+  const [pending, setPending] = useState(false)
+
+  // Block duplicate submissions before React commits the pending state.
+  const submitting = useRef(false)
 
   function update(field: Field, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
-    setErrors((current) => ({ ...current, [field]: undefined }))
+    setErrors((current) => ({ ...current, [field]: undefined, form: undefined }))
   }
 
-  function submit(event: SubmitEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
+
+    if (submitting.current) {
+      return
+    }
 
     const nextErrors: Errors = {}
 
@@ -42,6 +68,30 @@ export function Login() {
       if (input instanceof HTMLInputElement) {
         input.focus()
       }
+      return
+    }
+
+    submitting.current = true
+    setPending(true)
+
+    try {
+      const { data, error } = await authClient.signIn.email({
+        email: values.email.trim(),
+        password: values.password,
+      })
+
+      if (error) {
+        setErrors({ form: authError(error.code, error.status) })
+      } else if (data) {
+        navigate('/dashboard', { replace: true })
+      } else {
+        setErrors({ form: 'failed' })
+      }
+    } catch {
+      setErrors({ form: 'network' })
+    } finally {
+      submitting.current = false
+      setPending(false)
     }
   }
 
@@ -76,6 +126,7 @@ export function Login() {
           className="grid gap-4"
           onSubmit={submit}
           noValidate
+          aria-busy={pending}
           aria-label={t('login.title')}
         >
           <AuthField
@@ -87,6 +138,7 @@ export function Login() {
             value={values.email}
             onChange={(value) => update('email', value)}
             error={errorMessage('email')}
+            disabled={pending}
           />
           <AuthField
             id="password"
@@ -96,13 +148,30 @@ export function Login() {
             value={values.password}
             onChange={(value) => update('password', value)}
             error={errorMessage('password')}
+            disabled={pending}
           />
+
+          {errors.form && (
+            <p
+              role="alert"
+              className="-mt-1 border-l-2 border-nexo-error py-px pl-3 text-xs leading-normal text-nexo-muted"
+            >
+              {t(`login.errors.${errors.form}`)}
+            </p>
+          )}
 
           <button
             type="submit"
-            className="mt-2 flex h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent bg-nexo-accent text-sm font-semibold text-nexo-bg transition-[background-color,transform,box-shadow,opacity] duration-150 enabled:hover:bg-nexo-accent-hover enabled:hover:shadow-nexo-button enabled:active:translate-y-px enabled:active:bg-nexo-accent-active focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-nexo-text/30 motion-reduce:transition-none"
+            disabled={pending}
+            className="mt-2 flex h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent bg-nexo-accent text-sm font-semibold text-nexo-bg transition-[background-color,transform,box-shadow,opacity] duration-150 enabled:hover:bg-nexo-accent-hover enabled:hover:shadow-nexo-button enabled:active:translate-y-px enabled:active:bg-nexo-accent-active focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-nexo-text/30 disabled:cursor-not-allowed disabled:opacity-70 motion-reduce:transition-none"
           >
-            {t('login.submit')}
+            {pending && (
+              <span
+                aria-hidden="true"
+                className="size-4 animate-spin rounded-full border-2 border-nexo-bg/30 border-t-nexo-bg motion-reduce:animate-none"
+              />
+            )}
+            {t(pending ? 'login.pending' : 'login.submit')}
           </button>
         </form>
 

@@ -9,6 +9,9 @@
   "notFound": {
     "title": "404 — Page not found"
   },
+  "dashboard": {
+    "placeholder": "Temporary page"
+  },
   "login": {
     "title": "Good to see you again!",
     "subtitle": "Sign in to your Nexo account.",
@@ -16,12 +19,17 @@
     "emailPlaceholder": "you@email.com",
     "password": "Password",
     "submit": "Sign in",
+    "pending": "Just a moment...",
     "footer": "Don't have an account yet?",
     "signup": "Create account",
     "errors": {
       "emailRequired": "Enter your email.",
       "emailInvalid": "Enter a valid email.",
-      "passwordRequired": "Enter your password."
+      "passwordRequired": "Enter your password.",
+      "invalidCredentials": "Incorrect email or password.",
+      "rateLimited": "Too many attempts. Please wait a moment and try again.",
+      "failed": "We couldn't sign you in. Please try again.",
+      "network": "Couldn't connect. Please try again."
     }
   },
   "signup": {

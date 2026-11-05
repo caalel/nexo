@@ -12,6 +12,14 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<SignUp />} />
       <Route
+        path="/dashboard"
+        element={
+          <main>
+            <p>{t('dashboard.placeholder')}</p>
+          </main>
+        }
+      />
+      <Route
         path="*"
         element={
           <main className="grid min-h-svh place-items-center bg-nexo-bg px-5 text-nexo-text">

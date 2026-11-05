@@ -9,6 +9,9 @@
   "notFound": {
     "title": "404 — Página não encontrada"
   },
+  "dashboard": {
+    "placeholder": "Página provisória"
+  },
   "login": {
     "title": "Que bom te ver de novo!",
     "subtitle": "Entre na sua conta do Nexo.",
@@ -16,12 +19,17 @@
     "emailPlaceholder": "seu@email.com",
     "password": "Senha",
     "submit": "Entrar",
+    "pending": "Só um instante...",
     "footer": "Ainda não tem uma conta?",
     "signup": "Criar conta",
     "errors": {
       "emailRequired": "Digite seu e-mail.",
       "emailInvalid": "Digite um e-mail válido.",
-      "passwordRequired": "Digite sua senha."
+      "passwordRequired": "Digite sua senha.",
+      "invalidCredentials": "E-mail ou senha incorretos.",
+      "rateLimited": "Muitas tentativas. Aguarde um pouco e tente novamente.",
+      "failed": "Não foi possível entrar. Tente novamente.",
+      "network": "Não foi possível conectar. Tente novamente."
     }
   },
   "signup": {
