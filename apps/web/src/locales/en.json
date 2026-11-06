@@ -10,8 +10,21 @@
     "title": "404 — Page not found"
   },
   "dashboard": {
-    "placeholder": "Temporary page",
-    "signOut": "Sign out",
+    "placeholder": "Temporary page"
+  },
+  "navigation": {
+    "dashboard": "Dashboard",
+    "opportunities": "Opportunities",
+    "applications": "Applications",
+    "resumes": "Resumes",
+    "primary": "Main navigation",
+    "desktop": "Sidebar",
+    "mobile": "Mobile navigation",
+    "expand": "Expand sidebar",
+    "collapse": "Collapse sidebar",
+    "open": "Open navigation menu",
+    "close": "Close menu",
+    "signOut": "Sign out of account",
     "signOutFailed": "We couldn't sign you out. Please try again."
   },
   "login": {

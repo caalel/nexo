@@ -7,13 +7,21 @@ const languages = [
   { code: 'en', name: 'English' },
 ] as const
 
-export function LanguageSelector() {
+export function LanguageSelector({
+  variant = 'page',
+  collapsed = false,
+}: {
+  variant?: 'page' | 'sidebar'
+  collapsed?: boolean
+}) {
   const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
   const container = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const menuId = useId()
   const activeLanguage = i18n.resolvedLanguage
+  const sidebar = variant === 'sidebar'
+  const selectedLanguage = languages.find((language) => language.code === activeLanguage)
 
   useEffect(() => {
     if (!open) {
@@ -37,6 +45,7 @@ export function LanguageSelector() {
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape' && open) {
       event.preventDefault()
+      event.stopPropagation()
       setOpen(false)
       trigger.current?.focus()
     }
@@ -84,7 +93,7 @@ export function LanguageSelector() {
           setOpen(false)
         }
       }}
-      className="absolute top-6 right-5 z-10 sm:top-8 sm:right-8"
+      className={sidebar ? 'relative mb-2' : 'absolute top-6 right-5 z-10 sm:top-8 sm:right-8'}
     >
       <button
         ref={trigger}
@@ -93,11 +102,15 @@ export function LanguageSelector() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
+        title={sidebar && collapsed ? t('common.languageSelector') : undefined}
         onClick={() => setOpen((current) => !current)}
-        className="flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-nexo-border bg-nexo-bg px-3 text-xs font-medium text-nexo-muted transition-colors duration-150 hover:bg-nexo-surface hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent motion-reduce:transition-none sm:text-sm"
+        className={sidebar
+          ? `flex h-11 w-full cursor-pointer items-center rounded-xl text-sm font-medium text-nexo-muted transition-colors hover:bg-nexo-surface/40 hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent motion-reduce:transition-none ${collapsed ? 'justify-center' : 'gap-3 px-3.5'}`
+          : 'flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-nexo-border bg-nexo-bg px-3 text-xs font-medium text-nexo-muted transition-colors duration-150 hover:bg-nexo-surface hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent motion-reduce:transition-none sm:text-sm'
+        }
       >
         <svg
-          className="size-4 fill-none stroke-current"
+          className={`shrink-0 fill-none stroke-current ${sidebar ? 'size-5' : 'size-4'}`}
           viewBox="0 0 24 24"
           strokeWidth="1.7"
           aria-hidden="true"
@@ -105,21 +118,25 @@ export function LanguageSelector() {
           <circle cx="12" cy="12" r="8.5" />
           <path d="M3.8 9h16.4M3.8 15h16.4M12 3.5c2 2.2 3 5 3 8.5s-1 6.3-3 8.5c-2-2.2-3-5-3-8.5s1-6.3 3-8.5z" />
         </svg>
-        <span>{languages.find((language) => language.code === activeLanguage)?.name}</span>
-        <svg
-          className={`size-3 fill-none stroke-current stroke-2 transition-transform duration-150 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
-          viewBox="0 0 16 16"
-          aria-hidden="true"
-        >
-          <path d="m4 6 4 4 4-4" />
-        </svg>
+        <span className={sidebar && collapsed ? 'sr-only' : undefined}>
+          {selectedLanguage?.name}
+        </span>
+        {!sidebar && (
+          <svg
+            className={`size-3 fill-none stroke-current stroke-2 transition-transform duration-150 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+          >
+            <path d="m4 6 4 4 4-4" />
+          </svg>
+        )}
       </button>
       {open && (
         <div
           id={menuId}
           role="menu"
           aria-label={t('common.languageMenu')}
-          className="absolute top-full right-0 mt-2 grid min-w-36 gap-1 rounded-lg border border-nexo-border bg-nexo-surface p-1.5 shadow-xl shadow-nexo-bg/15"
+          className={`absolute z-50 grid gap-1 rounded-lg border border-nexo-border bg-nexo-surface p-1.5 shadow-xl shadow-nexo-bg/15 ${sidebar ? 'bottom-full left-0 mb-2 min-w-52' : 'top-full right-0 mt-2 min-w-36'}`}
         >
           {languages.map(({ code, name }) => (
             <button

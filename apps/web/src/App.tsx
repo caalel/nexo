@@ -1,31 +1,12 @@
-import { useState } from 'react'
-import { Navigate, Route, Routes, useNavigate } from 'react-router'
+import { Navigate, Route, Routes } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { SignUp } from './features/auth/signup'
 import { Login } from './features/auth/login'
 import { SessionRoute } from './features/auth/session-route'
-import { authClient } from './lib/auth-client'
+import { AppLayout } from './layouts/app-layout'
 
 export default function App() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
-  const [signOutFailed, setSignOutFailed] = useState(false)
-
-  async function signOut() {
-    setSignOutFailed(false)
-
-    try {
-      const { data, error } = await authClient.signOut()
-      if (error || !data?.success) {
-        setSignOutFailed(true)
-        return
-      }
-
-      navigate('/login', { replace: true })
-    } catch {
-      setSignOutFailed(true)
-    }
-  }
 
   return (
     <Routes>
@@ -35,16 +16,21 @@ export default function App() {
         <Route path="/signup" element={<SignUp />} />
       </Route>
       <Route element={<SessionRoute requireSession />}>
-        <Route
-          path="/dashboard"
-          element={
-            <main>
-              <p>{t('dashboard.placeholder')}</p>
-              <button type="button" onClick={signOut}>{t('dashboard.signOut')}</button>
-              {signOutFailed && <p role="alert">{t('dashboard.signOutFailed')}</p>}
-            </main>
-          }
-        />
+        <Route element={<AppLayout />}>
+          <Route path="/dashboard" element={<p>{t('dashboard.placeholder')}</p>} />
+          <Route
+            path="/opportunities"
+            element={<h1 className="font-display text-2xl font-bold">{t('navigation.opportunities')}</h1>}
+          />
+          <Route
+            path="/applications"
+            element={<h1 className="font-display text-2xl font-bold">{t('navigation.applications')}</h1>}
+          />
+          <Route
+            path="/resumes"
+            element={<h1 className="font-display text-2xl font-bold">{t('navigation.resumes')}</h1>}
+          />
+        </Route>
       </Route>
       <Route
         path="*"

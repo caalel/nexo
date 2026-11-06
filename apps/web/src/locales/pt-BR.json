@@ -10,8 +10,21 @@
     "title": "404 — Página não encontrada"
   },
   "dashboard": {
-    "placeholder": "Página provisória",
-    "signOut": "Sair",
+    "placeholder": "Página provisória"
+  },
+  "navigation": {
+    "dashboard": "Dashboard",
+    "opportunities": "Oportunidades",
+    "applications": "Candidaturas",
+    "resumes": "Currículos",
+    "primary": "Navegação principal",
+    "desktop": "Menu lateral",
+    "mobile": "Navegação móvel",
+    "expand": "Expandir menu lateral",
+    "collapse": "Recolher menu lateral",
+    "open": "Abrir menu de navegação",
+    "close": "Fechar menu",
+    "signOut": "Sair da conta",
     "signOutFailed": "Não foi possível sair. Tente novamente."
   },
   "login": {

@@ -29,6 +29,7 @@ it.each([
 
   expect(screen.getByRole('heading', { name: i18n.t(title) })).toBeDefined()
   expect(window.location.pathname).toBe(path === '/' ? '/login' : path)
+  expect(screen.queryByRole('navigation')).toBeNull()
 })
 
 it('renders a not-found response for unknown routes', () => {
@@ -75,6 +76,9 @@ it.each(['/dashboard', '/login', '/signup'])(
 
 it.each([
   { path: '/dashboard', authenticated: false, destination: '/login' },
+  { path: '/opportunities', authenticated: false, destination: '/login' },
+  { path: '/applications', authenticated: false, destination: '/login' },
+  { path: '/resumes', authenticated: false, destination: '/login' },
   { path: '/dashboard', authenticated: true, destination: '/dashboard' },
   { path: '/login', authenticated: true, destination: '/dashboard' },
   { path: '/signup', authenticated: true, destination: '/dashboard' },
@@ -123,7 +127,7 @@ it('signs out through Better Auth, replaces dashboard with login and rejects sub
   render(<App />, { wrapper: BrowserRouter })
   const historyLength = window.history.length
 
-  await user.click(screen.getByRole('button', { name: i18n.t('dashboard.signOut') }))
+  await user.click(screen.getByRole('button', { name: i18n.t('navigation.signOut') }))
 
   expect(signOut).toHaveBeenCalledExactlyOnceWith()
   expect(window.location.pathname).toBe('/login')
@@ -136,7 +140,7 @@ it('signs out through Better Auth, replaces dashboard with login and rejects sub
   })
 
   expect(window.location.pathname).toBe('/login')
-  expect(screen.queryByRole('button', { name: i18n.t('dashboard.signOut') })).toBeNull()
+  expect(screen.queryByRole('button', { name: i18n.t('navigation.signOut') })).toBeNull()
 })
 
 it.each(['server', 'network'] as const)(
@@ -157,14 +161,14 @@ it.each(['server', 'network'] as const)(
     render(<App />, { wrapper: BrowserRouter })
     const historyLength = window.history.length
 
-    await user.click(screen.getByRole('button', { name: i18n.t('dashboard.signOut') }))
+    await user.click(screen.getByRole('button', { name: i18n.t('navigation.signOut') }))
 
     expect(window.location.pathname).toBe('/dashboard')
     expect(window.history.length).toBe(historyLength)
-    expect(screen.getByRole('alert').textContent).toBe(i18n.t('dashboard.signOutFailed'))
+    expect(screen.getByRole('alert').textContent).toBe(i18n.t('navigation.signOutFailed'))
     expect(screen.getByRole('alert').textContent).not.toContain(internalMessage)
 
-    await user.click(screen.getByRole('button', { name: i18n.t('dashboard.signOut') }))
+    await user.click(screen.getByRole('button', { name: i18n.t('navigation.signOut') }))
 
     expect(signOut).toHaveBeenCalledTimes(2)
     expect(window.location.pathname).toBe('/login')
