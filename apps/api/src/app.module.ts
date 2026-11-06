@@ -6,10 +6,12 @@ import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { PrismaService } from './prisma/prisma.service.js';
 import { createAuth } from './auth/auth.js';
 import { MeController } from './auth/me.controller.js';
+import { OpportunitiesModule } from './opportunities/opportunities.module.js';
 
 @Module({
   imports: [
     PrismaModule,
+    OpportunitiesModule,
     AuthModule.forRootAsync({
       imports: [PrismaModule],
       inject: [PrismaService],
