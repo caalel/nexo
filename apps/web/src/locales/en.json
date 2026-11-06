@@ -10,7 +10,18 @@
     "title": "404 — Page not found"
   },
   "dashboard": {
-    "placeholder": "Temporary page"
+    "overview": "Overview",
+    "openOpportunities": "Open opportunities",
+    "activeApplications": "Active applications",
+    "viewOpportunities": "View opportunities",
+    "viewApplications": "View applications",
+    "applicationStatus": "Application status",
+    "awaitingResponse": "Awaiting response",
+    "inSelection": "In selection",
+    "offerReceived": "Offer received",
+    "recentApplications": "Recent applications",
+    "viewAll": "View all",
+    "emptyApplications": "No applications to display."
   },
   "navigation": {
     "dashboard": "Dashboard",

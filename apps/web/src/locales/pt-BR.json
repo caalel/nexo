@@ -10,7 +10,18 @@
     "title": "404 — Página não encontrada"
   },
   "dashboard": {
-    "placeholder": "Página provisória"
+    "overview": "Visão geral",
+    "openOpportunities": "Oportunidades abertas",
+    "activeApplications": "Candidaturas ativas",
+    "viewOpportunities": "Ver oportunidades",
+    "viewApplications": "Ver candidaturas",
+    "applicationStatus": "Situação das candidaturas",
+    "awaitingResponse": "Aguardando retorno",
+    "inSelection": "Em seleção",
+    "offerReceived": "Proposta recebida",
+    "recentApplications": "Candidaturas recentes",
+    "viewAll": "Ver todas",
+    "emptyApplications": "Nenhuma candidatura para exibir."
   },
   "navigation": {
     "dashboard": "Dashboard",
