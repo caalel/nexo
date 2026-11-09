@@ -117,7 +117,7 @@ export function AppLayout() {
             setMobileOpen(false)
           }
         }}
-        className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none border-0 bg-transparent p-0 text-nexo-text backdrop:bg-black/60 md:hidden"
+        className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none border-0 bg-transparent p-0 text-nexo-text backdrop:bg-black/60 backdrop:backdrop-blur-xs md:hidden"
       >
         {mobileOpen && (
           <aside

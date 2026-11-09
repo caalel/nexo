@@ -12,6 +12,7 @@ let desktop: EventTarget & { matches: boolean }
 
 beforeEach(async () => {
   vi.resetAllMocks()
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json([])))
   localStorage.clear()
   await i18n.changeLanguage('pt-BR')
   useSession.mockReturnValue({ data: { user: { id: 'user-id' } }, isPending: false })

@@ -12,6 +12,7 @@ vi.mock('../../lib/auth-client', () => ({
 }))
 
 beforeEach(async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json([])))
   localStorage.clear()
   await i18n.changeLanguage('pt-BR')
   window.history.replaceState(null, '', '/dashboard')
@@ -19,6 +20,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
 })
 

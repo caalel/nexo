@@ -10,11 +10,13 @@ vi.mock('./lib/auth-client', () => ({ authClient: { useSession, signOut } }))
 
 beforeEach(() => {
   vi.resetAllMocks()
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json([])))
   useSession.mockReturnValue({ data: null, isPending: false })
 })
 
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
 })
 
@@ -132,7 +134,7 @@ it('signs out through Better Auth, replaces dashboard with login and rejects sub
   expect(signOut).toHaveBeenCalledExactlyOnceWith()
   expect(window.location.pathname).toBe('/login')
   expect(window.history.length).toBe(historyLength)
-  expect(screen.getByRole('heading', { name: i18n.t('login.title') })).toBeDefined()
+  expect(await screen.findByRole('heading', { name: i18n.t('login.title') })).toBeDefined()
 
   act(() => {
     window.history.pushState(null, '', '/dashboard')
