@@ -33,4 +33,9 @@ export class OpportunitiesController {
   ) {
     return this.opportunities.archive(session.user.id, id, input);
   }
+
+  @Patch(':id/reopen')
+  reopen(@Session() session: UserSession, @Param('id') id: string) {
+    return this.opportunities.reopen(session.user.id, id);
+  }
 }

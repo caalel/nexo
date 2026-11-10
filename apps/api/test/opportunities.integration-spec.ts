@@ -387,4 +387,106 @@ describe('Opportunities (PostgreSQL)', () => {
     expect(stored.archiveReason).toBe(archived.archiveReason);
     expect(stored.updatedAt.toISOString()).toBe(archived.updatedAt);
   });
+  it('requires authentication to reopen an opportunity', async () => {
+    await request(app.getHttpServer())
+      .patch(`/opportunities/${randomUUID()}/reopen`)
+      .expect(401);
+  });
+
+  it.each([null, 'Original reason'])('reopens an archived opportunity and clears archive data: %s', async (archiveReason) => {
+    const opportunity = await prisma.opportunity.create({
+      data: {
+        id: randomUUID(),
+        userId: owner.id,
+        title: 'Reopen this role',
+        company: 'Example',
+        url: 'https://example.com/job',
+        archivedAt: new Date(),
+        archiveReason,
+      },
+    });
+
+    const { body } = await request(app.getHttpServer())
+      .patch(`/opportunities/${opportunity.id}/reopen`)
+      .set('Cookie', owner.cookie)
+      .expect(200);
+
+    expect(body).toEqual({
+      id: opportunity.id,
+      title: opportunity.title,
+      company: opportunity.company,
+      url: opportunity.url,
+      archivedAt: null,
+      archiveReason: null,
+      createdAt: opportunity.createdAt.toISOString(),
+      updatedAt: expect.any(String),
+    });
+    const stored = await prisma.opportunity.findUniqueOrThrow({ where: { id: opportunity.id } });
+    expect(stored.archivedAt).toBeNull();
+    expect(stored.archiveReason).toBeNull();
+    expect(stored.userId).toBe(owner.id);
+
+    const list = await request(app.getHttpServer())
+      .get('/opportunities')
+      .set('Cookie', owner.cookie)
+      .expect(200);
+
+    expect(list.body).toContainEqual(body);
+  });
+
+  it('returns 404 when reopening missing or another user opportunities without changing them', async () => {
+    const otherOwner = await register();
+    const opportunity = await prisma.opportunity.create({
+      data: {
+        id: randomUUID(),
+        userId: otherOwner.id,
+        title: 'Private archived role',
+        archivedAt: new Date(),
+        archiveReason: 'Private reason',
+      },
+    });
+
+    for (const id of [randomUUID(), opportunity.id]) {
+      const { body } = await request(app.getHttpServer())
+        .patch(`/opportunities/${id}/reopen`)
+        .set('Cookie', owner.cookie)
+        .expect(404);
+
+      expect(body).toMatchObject({ statusCode: 404, error: 'Not Found', message: expect.any(String) });
+    }
+
+    expect(await prisma.opportunity.findUniqueOrThrow({ where: { id: opportunity.id } })).toEqual(opportunity);
+  });
+
+  it('allows only one concurrent reopen and returns 409 for an already open opportunity without changing it', async () => {
+    const opportunity = await prisma.opportunity.create({
+      data: {
+        id: randomUUID(),
+        userId: owner.id,
+        title: 'Reopen only once',
+        archivedAt: new Date(),
+        archiveReason: 'Original reason',
+      },
+    });
+    const path = `/opportunities/${opportunity.id}/reopen`;
+
+    const responses = await Promise.all([0, 1].map(() =>
+      request(app.getHttpServer()).patch(path).set('Cookie', owner.cookie),
+    ));
+
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+    const reopened = responses.find((response) => response.status === 200)!.body;
+    expect(reopened).toMatchObject({ archivedAt: null, archiveReason: null });
+
+    const conflict = await request(app.getHttpServer())
+      .patch(path)
+      .set('Cookie', owner.cookie)
+      .expect(409);
+
+    expect(conflict.body).toMatchObject({ statusCode: 409, error: 'Conflict', message: expect.any(String) });
+    const stored = await prisma.opportunity.findUniqueOrThrow({ where: { id: opportunity.id } });
+    expect(stored.archivedAt).toBeNull();
+    expect(stored.archiveReason).toBeNull();
+    expect(stored.updatedAt.toISOString()).toBe(reopened.updatedAt);
+  });
 });

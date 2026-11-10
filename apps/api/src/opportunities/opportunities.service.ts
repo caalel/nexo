@@ -57,4 +57,26 @@ export class OpportunitiesService {
 
     throw new ConflictException('Opportunity is already archived');
   }
+
+  async reopen(userId: string, id: string) {
+    const [opportunity] = await this.prisma.opportunity.updateManyAndReturn({
+      where: { id, userId, archivedAt: { not: null } },
+      data: { archivedAt: null, archiveReason: null },
+      select: opportunitySelect,
+    });
+
+    if (opportunity) {
+      return opportunity;
+    }
+
+    const existing = await this.prisma.opportunity.findFirst({
+      where: { id, userId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('Opportunity not found');
+    }
+
+    throw new ConflictException('Opportunity is already open');
+  }
 }
