@@ -21,9 +21,7 @@ export function Opportunities() {
 
     void listOpportunities(controller.signal).then((data) => {
       if (!controller.signal.aborted) {
-        // Preserve opportunities created while this list request was in flight.
-        const ids = new Set(data.map((opportunity) => opportunity.id))
-        setOpportunities((current) => [...current.filter((opportunity) => !ids.has(opportunity.id)), ...data])
+        setOpportunities(data)
         setStatus('ready')
       }
     }).catch(() => {
@@ -35,10 +33,11 @@ export function Opportunities() {
     return () => controller.abort()
   }, [attempt])
 
-  function created(opportunity: Opportunity) {
-    setOpportunities((current) => [opportunity, ...current.filter((item) => item.id !== opportunity.id)])
+  function created() {
     setTab('open')
     setCreating(false)
+    setStatus('loading')
+    setAttempt((current) => current + 1)
   }
 
   function handleTabKey(event: KeyboardEvent<HTMLButtonElement>, current: Tab) {

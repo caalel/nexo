@@ -150,8 +150,11 @@ it('opens a native modal and closes it through Cancel, Close and Escape cancella
 
 it('creates only accepted fields once while pending, selects Open and clears the successful form', async () => {
   let complete!: (response: Response) => void
-  fetch.mockResolvedValueOnce(Response.json([])).mockReturnValueOnce(
+  let completeList!: (response: Response) => void
+  fetch.mockResolvedValueOnce(Response.json([archived])).mockReturnValueOnce(
     new Promise<Response>((resolve) => { complete = resolve }),
+  ).mockReturnValueOnce(
+    new Promise<Response>((resolve) => { completeList = resolve }),
   )
   const user = userEvent.setup()
   render(<App />, { wrapper: BrowserRouter })
@@ -194,7 +197,19 @@ it('creates only accepted fields once while pending, selects Open and clears the
 
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.getByRole('tab', { name: i18n.t('opportunities.open') }).getAttribute('aria-selected')).toBe('true')
+  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(fetch.mock.calls[2][1]).toMatchObject({ method: 'GET', credentials: 'include' })
+  expect(screen.queryByRole('heading', { name: opportunity.title })).toBeNull()
+  expect(screen.getByRole('status').textContent).toBe(i18n.t('common.loading'))
+
+  await act(async () => completeList(Response.json([opportunity])))
+
   expect(screen.getByRole('heading', { name: opportunity.title })).toBeDefined()
+
+  await user.click(screen.getByRole('tab', { name: i18n.t('opportunities.archived') }))
+
+  expect(screen.getByText(i18n.t('opportunities.emptyArchived'))).toBeDefined()
+  expect(screen.queryByRole('heading', { name: archived.title })).toBeNull()
 
   await user.click(screen.getByRole('button', { name: i18n.t('opportunities.new') }))
 
@@ -211,6 +226,7 @@ it.each(['server', 'network'] as const)('preserves a failed creation form after 
     fetch.mockRejectedValueOnce(new Error('Internal details'))
   }
   fetch.mockResolvedValueOnce(Response.json({ ...opportunity, url: null }, { status: 201 }))
+    .mockResolvedValueOnce(Response.json([{ ...opportunity, url: null }]))
   const user = userEvent.setup()
   render(<App />, { wrapper: BrowserRouter })
   await screen.findByText(i18n.t('opportunities.emptyOpen'))
@@ -232,7 +248,7 @@ it.each(['server', 'network'] as const)('preserves a failed creation form after 
 
   expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({ title: opportunity.title, company: null, url: null })
   expect(screen.queryByRole('dialog')).toBeNull()
-  expect(screen.getByRole('heading', { name: opportunity.title })).toBeDefined()
+  expect(await screen.findByRole('heading', { name: opportunity.title })).toBeDefined()
 })
 
 it.each([
