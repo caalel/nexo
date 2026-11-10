@@ -1,7 +1,8 @@
-import { BadRequestException, Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { CreateOpportunityPipe, type CreateOpportunityInput } from './create-opportunity.pipe.js';
 import { OpportunitiesService } from './opportunities.service.js';
+import { ArchiveOpportunityPipe, type ArchiveOpportunityInput } from './archive-opportunity.pipe.js';
 
 @Controller('opportunities')
 export class OpportunitiesController {
@@ -22,5 +23,14 @@ export class OpportunitiesController {
     }
 
     return this.opportunities.findAll(session.user.id);
+  }
+
+  @Patch(':id/archive')
+  archive(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body(new ArchiveOpportunityPipe()) input: ArchiveOpportunityInput,
+  ) {
+    return this.opportunities.archive(session.user.id, id, input);
   }
 }

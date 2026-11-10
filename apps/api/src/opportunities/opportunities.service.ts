@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { generateId } from 'better-auth';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateOpportunityInput } from './create-opportunity.pipe.js';
+import type { ArchiveOpportunityInput } from './archive-opportunity.pipe.js';
 
 const opportunitySelect = {
   id: true,
@@ -32,5 +33,28 @@ export class OpportunitiesService {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       select: opportunitySelect,
     });
+  }
+
+  async archive(userId: string, id: string, input: ArchiveOpportunityInput) {
+    // Check the archive state in the update so concurrent requests cannot overwrite it.
+    const [opportunity] = await this.prisma.opportunity.updateManyAndReturn({
+      where: { id, userId, archivedAt: null },
+      data: { archivedAt: new Date(), archiveReason: input.archiveReason },
+      select: opportunitySelect,
+    });
+
+    if (opportunity) {
+      return opportunity;
+    }
+
+    const existing = await this.prisma.opportunity.findFirst({
+      where: { id, userId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('Opportunity not found');
+    }
+
+    throw new ConflictException('Opportunity is already archived');
   }
 }

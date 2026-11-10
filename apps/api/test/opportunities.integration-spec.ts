@@ -237,4 +237,151 @@ describe('Opportunities (PostgreSQL)', () => {
         .expect(400);
     }
   });
+
+  it('requires authentication to archive an opportunity', async () => {
+    await request(app.getHttpServer())
+      .patch(`/opportunities/${randomUUID()}/archive`)
+      .send({})
+      .expect(401);
+  });
+
+  it('archives an opportunity with a trimmed reason and returns its public fields', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/opportunities')
+      .set('Cookie', owner.cookie)
+      .send({ title: 'Archive this role', company: 'Example', url: 'https://example.com/job' })
+      .expect(201);
+    const startedAt = Date.now();
+
+    const { body } = await request(app.getHttpServer())
+      .patch(`/opportunities/${created.body.id}/archive`)
+      .set('Cookie', owner.cookie)
+      .send({ archiveReason: '  Position filled  ' })
+      .expect(200);
+
+    expect(body).toEqual({
+      ...created.body,
+      archivedAt: expect.any(String),
+      archiveReason: 'Position filled',
+      updatedAt: expect.any(String),
+    });
+    expect(Date.parse(body.archivedAt)).toBeGreaterThanOrEqual(startedAt);
+    expect(Date.parse(body.archivedAt)).toBeLessThanOrEqual(Date.now());
+    const stored = await prisma.opportunity.findUniqueOrThrow({ where: { id: body.id } });
+    expect(stored.archivedAt?.toISOString()).toBe(body.archivedAt);
+    expect(stored.archiveReason).toBe(body.archiveReason);
+
+    const list = await request(app.getHttpServer())
+      .get('/opportunities')
+      .set('Cookie', owner.cookie)
+      .expect(200);
+
+    expect(list.body).toContainEqual(body);
+  });
+
+  it('archives with absent, null and blank reasons normalized to null', async () => {
+    for (const archiveReason of [undefined, null, '', ' \t ']) {
+      const created = await request(app.getHttpServer())
+        .post('/opportunities')
+        .set('Cookie', owner.cookie)
+        .send({ title: 'No archive reason' })
+        .expect(201);
+
+      const { body } = await request(app.getHttpServer())
+        .patch(`/opportunities/${created.body.id}/archive`)
+        .set('Cookie', owner.cookie)
+        .send({ archiveReason })
+        .expect(200);
+
+      expect(body).toMatchObject({ id: created.body.id, archivedAt: expect.any(String), archiveReason: null });
+    }
+  });
+
+  it('returns 404 for missing or another user opportunities without changing them', async () => {
+    const otherOwner = await register();
+    const created = await request(app.getHttpServer())
+      .post('/opportunities')
+      .set('Cookie', otherOwner.cookie)
+      .send({ title: 'Private opportunity' })
+      .expect(201);
+
+    for (const id of [randomUUID(), created.body.id]) {
+      await request(app.getHttpServer())
+        .patch(`/opportunities/${id}/archive`)
+        .set('Cookie', owner.cookie)
+        .send({ archiveReason: 'Not the owner' })
+        .expect(404);
+    }
+
+    const stored = await prisma.opportunity.findUniqueOrThrow({ where: { id: created.body.id } });
+    expect(stored.archivedAt).toBeNull();
+    expect(stored.archiveReason).toBeNull();
+
+    await request(app.getHttpServer())
+      .patch(`/opportunities/${created.body.id}/archive`)
+      .set('Cookie', otherOwner.cookie)
+      .send({})
+      .expect(200);
+    await request(app.getHttpServer())
+      .patch(`/opportunities/${created.body.id}/archive`)
+      .set('Cookie', owner.cookie)
+      .send({})
+      .expect(404);
+  });
+
+  it('rejects invalid reasons and unknown archive fields without updating the opportunity', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/opportunities')
+      .set('Cookie', owner.cookie)
+      .send({ title: 'Validate archive input' })
+      .expect(201);
+    const invalidInputs = [
+      [],
+      ...[12, true, [], {}].map((archiveReason) => ({ archiveReason })),
+      ...['extra', 'userId', 'id', 'title', 'company', 'url', 'archivedAt', 'createdAt', 'updatedAt']
+        .map((field) => ({ [field]: 'client-provided' })),
+    ];
+
+    for (const input of invalidInputs) {
+      const { body } = await request(app.getHttpServer())
+        .patch(`/opportunities/${created.body.id}/archive`)
+        .set('Cookie', owner.cookie)
+        .send(input)
+        .expect(400);
+
+      expect(body).toMatchObject({ statusCode: 400, error: 'Bad Request', message: expect.any(String) });
+    }
+
+    const stored = await prisma.opportunity.findUniqueOrThrow({ where: { id: created.body.id } });
+    expect(stored.archivedAt).toBeNull();
+    expect(stored.archiveReason).toBeNull();
+  });
+
+  it('allows only one archive even for concurrent requests and preserves the original archive on conflict', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/opportunities')
+      .set('Cookie', owner.cookie)
+      .send({ title: 'Archive only once' })
+      .expect(201);
+    const path = `/opportunities/${created.body.id}/archive`;
+
+    const responses = await Promise.all(['First reason', 'Second reason'].map((archiveReason) =>
+      request(app.getHttpServer()).patch(path).set('Cookie', owner.cookie).send({ archiveReason }),
+    ));
+
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+    const archived = responses.find((response) => response.status === 200)!.body;
+
+    const conflict = await request(app.getHttpServer())
+      .patch(path)
+      .set('Cookie', owner.cookie)
+      .send({ archiveReason: 'Replacement reason' })
+      .expect(409);
+
+    expect(conflict.body).toMatchObject({ statusCode: 409, error: 'Conflict', message: expect.any(String) });
+    const stored = await prisma.opportunity.findUniqueOrThrow({ where: { id: created.body.id } });
+    expect(stored.archivedAt?.toISOString()).toBe(archived.archivedAt);
+    expect(stored.archiveReason).toBe(archived.archiveReason);
+    expect(stored.updatedAt.toISOString()).toBe(archived.updatedAt);
+  });
 });
