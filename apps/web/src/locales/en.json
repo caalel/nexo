@@ -30,6 +30,16 @@
     "tabs": "Opportunity status",
     "open": "Open",
     "archived": "Archived",
+    "archive": "Archive opportunity",
+    "archiveAction": "Archive {{title}}",
+    "archiveDescription": "The opportunity “{{title}}” will be moved to Archived. You can provide a reason if you'd like.",
+    "archiveReason": "Archive reason",
+    "archiving": "Archiving...",
+    "archivedOn": "Archived on {{date}}",
+    "showReason": "View reason",
+    "hideReason": "Hide reason",
+    "reopen": "Reopen opportunity",
+    "reopenAction": "Reopen {{title}}",
     "emptyOpen": "No open opportunities",
     "emptyArchived": "No archived opportunities",
     "emptyOpenDescription": "Found an interesting job online? Add it here to keep track of it.",
@@ -56,7 +66,8 @@
       "urlInvalid": "Enter an absolute URL with HTTP or HTTPS.",
       "urlLong": "Use no more than 2,048 characters in the link.",
       "loadFailed": "Couldn't load opportunities. Please try again.",
-      "createFailed": "Couldn't save the opportunity. Check the fields and try again."
+      "createFailed": "Couldn't save the opportunity. Check the fields and try again.",
+      "archiveFailed": "Couldn't archive the opportunity. Please try again."
     }
   },
   "navigation": {

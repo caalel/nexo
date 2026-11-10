@@ -20,6 +20,10 @@ export class ArchiveOpportunityPipe implements PipeTransform<unknown, ArchiveOpp
     }
 
     const archiveReason = typeof body.archiveReason === 'string' ? body.archiveReason.trim() || null : null;
+    if (archiveReason !== null && archiveReason.length > 500) {
+      throw new BadRequestException('archiveReason must have at most 500 characters');
+    }
+
     return { archiveReason };
   }
 }

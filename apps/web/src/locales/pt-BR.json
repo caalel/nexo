@@ -30,6 +30,16 @@
     "tabs": "Situação das oportunidades",
     "open": "Abertas",
     "archived": "Arquivadas",
+    "archive": "Arquivar oportunidade",
+    "archiveAction": "Arquivar {{title}}",
+    "archiveDescription": "A oportunidade “{{title}}” será movida para Arquivadas. Se quiser, informe um motivo.",
+    "archiveReason": "Motivo do arquivamento",
+    "archiving": "Arquivando...",
+    "archivedOn": "Arquivada em {{date}}",
+    "showReason": "Ver motivo",
+    "hideReason": "Ocultar motivo",
+    "reopen": "Reabrir oportunidade",
+    "reopenAction": "Reabrir {{title}}",
     "emptyOpen": "Nenhuma oportunidade aberta",
     "emptyArchived": "Nenhuma oportunidade arquivada",
     "emptyOpenDescription": "Encontrou uma vaga interessante em algum site? Cadastre aqui para não perdê-la de vista.",
@@ -56,7 +66,8 @@
       "urlInvalid": "Digite uma URL absoluta com HTTP ou HTTPS.",
       "urlLong": "Use no máximo 2.048 caracteres no link.",
       "loadFailed": "Não foi possível carregar as oportunidades. Tente novamente.",
-      "createFailed": "Não foi possível salvar a oportunidade. Confira os campos e tente novamente."
+      "createFailed": "Não foi possível salvar a oportunidade. Confira os campos e tente novamente.",
+      "archiveFailed": "Não foi possível arquivar a oportunidade. Tente novamente."
     }
   },
   "navigation": {

@@ -245,7 +245,8 @@ describe('Opportunities (PostgreSQL)', () => {
       .expect(401);
   });
 
-  it('archives an opportunity with a trimmed reason and returns its public fields', async () => {
+  it('archives an opportunity with a 500-character reason after trimming and returns its public fields', async () => {
+    const archiveReason = 'a'.repeat(500);
     const created = await request(app.getHttpServer())
       .post('/opportunities')
       .set('Cookie', owner.cookie)
@@ -256,13 +257,13 @@ describe('Opportunities (PostgreSQL)', () => {
     const { body } = await request(app.getHttpServer())
       .patch(`/opportunities/${created.body.id}/archive`)
       .set('Cookie', owner.cookie)
-      .send({ archiveReason: '  Position filled  ' })
+      .send({ archiveReason: `  ${archiveReason}  ` })
       .expect(200);
 
     expect(body).toEqual({
       ...created.body,
       archivedAt: expect.any(String),
-      archiveReason: 'Position filled',
+      archiveReason,
       updatedAt: expect.any(String),
     });
     expect(Date.parse(body.archivedAt)).toBeGreaterThanOrEqual(startedAt);
@@ -338,6 +339,8 @@ describe('Opportunities (PostgreSQL)', () => {
     const invalidInputs = [
       [],
       ...[12, true, [], {}].map((archiveReason) => ({ archiveReason })),
+      { archiveReason: 'a'.repeat(501) },
+      { archiveReason: `  ${'a'.repeat(501)}  ` },
       ...['extra', 'userId', 'id', 'title', 'company', 'url', 'archivedAt', 'createdAt', 'updatedAt']
         .map((field) => ({ [field]: 'client-provided' })),
     ];

@@ -1,0 +1,141 @@
+import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { NavigationIcon } from '../../layouts/navigation-icon'
+import { archiveOpportunity, type Opportunity } from './opportunities-api'
+
+interface ArchiveOpportunityDialogProps {
+  opportunity: Opportunity
+  onClose: () => void
+  onArchived: () => void
+}
+
+export function ArchiveOpportunityDialog({ opportunity, onClose, onArchived }: ArchiveOpportunityDialogProps) {
+  const { t } = useTranslation()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  const reasonId = useId()
+  const [reason, setReason] = useState('')
+  const [pending, setPending] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const submitting = useRef(false)
+
+  useEffect(() => {
+    const modal = dialog.current
+    if (!modal) {
+      return
+    }
+
+    modal.showModal()
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    return () => {
+      modal.close()
+      document.body.style.overflow = previousOverflow
+    }
+  }, [])
+
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submitting.current) {
+      return
+    }
+
+    submitting.current = true
+    setPending(true)
+    setFailed(false)
+
+    try {
+      await archiveOpportunity(opportunity.id, reason.trim() || null)
+      onArchived()
+    } catch {
+      setFailed(true)
+    } finally {
+      submitting.current = false
+      setPending(false)
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      aria-describedby={`${titleId}-description`}
+      onCancel={(event) => {
+        if (pending) {
+          event.preventDefault()
+        } else {
+          onClose()
+        }
+      }}
+      className="fixed inset-0 m-auto max-h-11/12 w-11/12 max-w-lg overflow-y-auto rounded-2xl border border-nexo-border/80 bg-nexo-surface p-6 text-nexo-text shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-xs sm:p-7"
+    >
+      <header className="flex items-start justify-between gap-4 pb-5">
+        <div className="min-w-0">
+          <h2 id={titleId} className="font-display text-xl font-bold tracking-tight sm:text-2xl">
+            {t('opportunities.archive')}
+          </h2>
+          <p id={`${titleId}-description`} className="mt-1 wrap-anywhere text-xs text-nexo-muted sm:text-sm">
+            {t('opportunities.archiveDescription', { title: opportunity.title })}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={pending}
+          aria-label={t('opportunities.close')}
+          className="-mt-1.5 -mr-1.5 grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-nexo-muted enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-nexo-accent disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <NavigationIcon name="close" />
+        </button>
+      </header>
+
+      <form onSubmit={submit} aria-label={t('opportunities.archive')} aria-busy={pending} className="grid gap-4.5">
+        <div className="grid gap-1.5">
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor={reasonId} className="text-xs font-semibold sm:text-sm">
+              {t('opportunities.archiveReason')}
+            </label>
+            <span className="text-xs text-nexo-muted">{t('opportunities.optional')}</span>
+          </div>
+          <textarea
+            id={reasonId}
+            value={reason}
+            rows={3}
+            maxLength={500}
+            aria-describedby={`${reasonId}-count`}
+            disabled={pending}
+            onChange={(event) => {
+              setReason(event.target.value)
+              setFailed(false)
+            }}
+            className="w-full resize-y rounded-xl border border-nexo-border/80 bg-nexo-bg px-3.5 py-3 text-sm text-nexo-text outline-none transition-[border-color,box-shadow] focus-visible:border-nexo-accent focus-visible:ring-3 focus-visible:ring-nexo-accent/13 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+          />
+          <p id={`${reasonId}-count`} className="text-right text-xs text-nexo-muted">
+            {reason.length}/500
+          </p>
+        </div>
+
+        {failed && <p role="alert" className="text-sm text-nexo-error">{t('opportunities.errors.archiveFailed')}</p>}
+
+        <div className="mt-2 flex flex-col-reverse gap-3 pt-3 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={pending}
+            className="h-10 cursor-pointer rounded-xl border border-nexo-border/70 px-4 text-sm font-medium text-nexo-muted transition-colors enabled:hover:bg-nexo-bg/40 enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-nexo-accent disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+          >
+            {t('opportunities.cancel')}
+          </button>
+          <button
+            type="submit"
+            disabled={pending}
+            className="h-10 cursor-pointer rounded-xl bg-nexo-accent px-5 text-sm font-semibold text-nexo-bg shadow-xs transition-colors enabled:hover:bg-nexo-accent-hover enabled:active:bg-nexo-accent-active focus-visible:outline-2 focus-visible:outline-nexo-text/40 disabled:cursor-not-allowed disabled:opacity-70 motion-reduce:transition-none"
+          >
+            {t(pending ? 'opportunities.archiving' : 'opportunities.archive')}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  )
+}

@@ -2,19 +2,21 @@ import { useEffect, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavigationIcon } from '../../layouts/navigation-icon'
 import { CreateOpportunityDialog } from './create-opportunity-dialog'
+import { ArchiveOpportunityDialog } from './archive-opportunity-dialog'
+import { OpportunityCard } from './opportunity-card'
 import { listOpportunities, type Opportunity } from './opportunities-api'
 
 type Tab = 'open' | 'archived'
 const tabs = ['open', 'archived'] as const
 
 export function Opportunities() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const [opportunities, setOpportunities] = useState<Opportunity[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
   const [tab, setTab] = useState<Tab>('open')
   const [creating, setCreating] = useState(false)
-  const dateFormat = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'medium' })
+  const [archiveTarget, setArchiveTarget] = useState<Opportunity | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -36,6 +38,12 @@ export function Opportunities() {
   function created() {
     setTab('open')
     setCreating(false)
+    setStatus('loading')
+    setAttempt((current) => current + 1)
+  }
+
+  function archived() {
+    setArchiveTarget(null)
     setStatus('loading')
     setAttempt((current) => current + 1)
   }
@@ -189,51 +197,11 @@ export function Opportunities() {
             )}
             <div className="grid gap-3">
               {records.map((opportunity) => (
-                <article
+                <OpportunityCard
                   key={opportunity.id}
-                  aria-labelledby={`opportunity-${opportunity.id}-title`}
-                  className="group flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-nexo-border/60 bg-nexo-surface p-4 transition-colors hover:border-nexo-accent/40 motion-reduce:transition-none sm:flex-row sm:items-center sm:gap-6 sm:p-5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <h2 id={`opportunity-${opportunity.id}-title`} className="wrap-anywhere font-sans text-base font-semibold transition-colors group-hover:text-nexo-accent motion-reduce:transition-none">
-                        {opportunity.title}
-                      </h2>
-                      {opportunity.company && (
-                        <span className="wrap-anywhere text-xs text-nexo-muted sm:text-sm">
-                          <span aria-hidden="true">• </span>
-                          <span>{opportunity.company}</span>
-                        </span>
-                      )}
-                    </div>
-                    {opportunity.url && (
-                      <a
-                        href={opportunity.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={t('opportunities.openLink', { domain: new URL(opportunity.url).hostname })}
-                        className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-sm text-xs font-medium text-nexo-muted transition-colors hover:text-nexo-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent motion-reduce:transition-none"
-                      >
-                        <svg
-                          className="size-3.5 shrink-0 fill-none stroke-current"
-                          viewBox="0 0 24 24"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          aria-hidden="true"
-                        >
-                          <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3" />
-                        </svg>
-                        <span className="wrap-anywhere">{new URL(opportunity.url).hostname}</span>
-                      </a>
-                    )}
-                  </div>
-                  <p className="border-t border-nexo-border/30 pt-2.5 text-xs text-nexo-muted sm:border-t-0 sm:pt-0 sm:text-right">
-                    <time dateTime={opportunity.createdAt}>
-                      {t('opportunities.createdOn', { date: dateFormat.format(new Date(opportunity.createdAt)) })}
-                    </time>
-                  </p>
-                </article>
+                  opportunity={opportunity}
+                  onArchive={setArchiveTarget}
+                />
               ))}
             </div>
           </section>
@@ -241,6 +209,13 @@ export function Opportunities() {
       })}
 
       <CreateOpportunityDialog open={creating} onClose={() => setCreating(false)} onCreated={created} />
+      {archiveTarget && (
+        <ArchiveOpportunityDialog
+          opportunity={archiveTarget}
+          onClose={() => setArchiveTarget(null)}
+          onArchived={archived}
+        />
+      )}
     </>
   )
 }

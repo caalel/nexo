@@ -69,13 +69,13 @@ it('loads the API with cookies, separates tabs without new requests and formats 
   expect(link.getAttribute('rel')).toBe('noopener noreferrer')
   expect(link.textContent).toBe('example.com')
   expect(within(panel).getByText(i18n.t('opportunities.createdOn', {
-    date: new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium' }).format(new Date(opportunity.createdAt)),
+    date: new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' }).format(new Date(opportunity.createdAt)),
   }))).toBeDefined()
 
   await act(async () => { await i18n.changeLanguage('en') })
 
   expect(within(panel).getByText(i18n.t('opportunities.createdOn', {
-    date: new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(opportunity.createdAt)),
+    date: new Intl.DateTimeFormat('en', { dateStyle: 'short' }).format(new Date(opportunity.createdAt)),
   }))).toBeDefined()
 
   await user.click(screen.getByRole('tab', { name: i18n.t('opportunities.archived') }))
@@ -274,5 +274,159 @@ it.each([
 
   expect(within(dialog).getByRole('alert').textContent).toBe(i18n.t(`opportunities.errors.${error}`))
   expect(document.activeElement).toBe(input)
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('archives once with cookies and a trimmed reason, then refreshes exclusively through GET', async () => {
+  let complete!: (response: Response) => void
+  let completeList!: (response: Response) => void
+  const result = { ...opportunity, archivedAt: archived.archivedAt, archiveReason: 'Position filled' }
+  fetch.mockResolvedValueOnce(Response.json([opportunity]))
+    .mockReturnValueOnce(new Promise<Response>((resolve) => { complete = resolve }))
+    .mockReturnValueOnce(new Promise<Response>((resolve) => { completeList = resolve }))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await screen.findByRole('heading', { name: opportunity.title })
+  await user.click(screen.getByRole('button', { name: i18n.t('opportunities.archiveAction', { title: opportunity.title }) }))
+  const dialog = screen.getByRole('dialog', { name: i18n.t('opportunities.archive') })
+  const reason = within(dialog).getByLabelText<HTMLTextAreaElement>(i18n.t('opportunities.archiveReason'))
+  expect(reason.maxLength).toBe(500)
+  expect(within(dialog).getByText('0/500')).toBeDefined()
+
+  await user.click(reason)
+  await user.paste('a'.repeat(501))
+
+  expect(reason.value).toHaveLength(500)
+  expect(within(dialog).getByText('500/500')).toBeDefined()
+
+  fireEvent.change(reason, { target: { value: '  Position filled  ' } })
+
+  expect(within(dialog).getByText(`${reason.value.length}/500`)).toBeDefined()
+  const form = within(dialog).getByRole('form')
+
+  act(() => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  })
+
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(String(fetch.mock.calls[1][0])).toBe(new URL(`/opportunities/${opportunity.id}/archive`, import.meta.env.VITE_API_URL).href)
+  expect(fetch.mock.calls[1][1]).toMatchObject({ method: 'PATCH', credentials: 'include' })
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ archiveReason: 'Position filled' })
+  expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: i18n.t('opportunities.archiving') }).disabled).toBe(true)
+  expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: i18n.t('opportunities.cancel') }).disabled).toBe(true)
+  expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: i18n.t('opportunities.close') }).disabled).toBe(true)
+  const cancellation = new Event('cancel', { cancelable: true })
+  fireEvent(dialog, cancellation)
+  expect(cancellation.defaultPrevented).toBe(true)
+
+  await act(async () => complete(Response.json(result)))
+
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(fetch.mock.calls[2][1]).toMatchObject({ method: 'GET', credentials: 'include' })
+  expect(screen.getByRole('heading', { name: opportunity.title })).toBeDefined()
+
+  await act(async () => completeList(Response.json([result])))
+
+  expect(screen.getByText(i18n.t('opportunities.emptyOpen'))).toBeDefined()
+
+  await user.click(screen.getByRole('tab', { name: i18n.t('opportunities.archived') }))
+
+  expect(screen.getByRole('heading', { name: opportunity.title })).toBeDefined()
+})
+
+it('cancels archiving through Cancel, Close and Escape without making a request', async () => {
+  fetch.mockResolvedValueOnce(Response.json([opportunity]))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await screen.findByRole('heading', { name: opportunity.title })
+
+  for (const action of ['cancel', 'close', 'escape']) {
+    await user.click(screen.getByRole('button', { name: i18n.t('opportunities.archiveAction', { title: opportunity.title }) }))
+    const dialog = screen.getByRole('dialog')
+    if (action === 'escape') {
+      const cancellation = new Event('cancel', { cancelable: true })
+      fireEvent(dialog, cancellation)
+      expect(cancellation.defaultPrevented).toBe(false)
+    } else {
+      await user.click(within(dialog).getByRole('button', {
+        name: i18n.t(action === 'cancel' ? 'opportunities.cancel' : 'opportunities.close'),
+      }))
+    }
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+  }
+
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it.each(['server', 'network'] as const)('preserves the reason after a %s archive failure and retries with an optional blank reason', async (failure) => {
+  fetch.mockResolvedValueOnce(Response.json([opportunity]))
+  if (failure === 'server') {
+    fetch.mockResolvedValueOnce(Response.json({ message: 'Internal details' }, { status: 409 }))
+  } else {
+    fetch.mockRejectedValueOnce(new Error('Internal details'))
+  }
+  fetch.mockResolvedValueOnce(Response.json({ ...opportunity, archivedAt: archived.archivedAt }))
+    .mockResolvedValueOnce(Response.json([]))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await screen.findByRole('heading', { name: opportunity.title })
+  await user.click(screen.getByRole('button', { name: i18n.t('opportunities.archiveAction', { title: opportunity.title }) }))
+  const dialog = screen.getByRole('dialog')
+  const reason = within(dialog).getByLabelText<HTMLTextAreaElement>(i18n.t('opportunities.archiveReason'))
+  await user.type(reason, 'Original reason')
+
+  await user.click(within(dialog).getByRole('button', { name: i18n.t('opportunities.archive') }))
+
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  expect(reason.value).toBe('Original reason')
+  expect(within(dialog).getByRole('alert').textContent).toBe(i18n.t('opportunities.errors.archiveFailed'))
+  expect(within(dialog).getByRole('alert').textContent).not.toContain('Internal details')
+  expect(fetch).toHaveBeenCalledTimes(2)
+
+  fireEvent.change(reason, { target: { value: '   ' } })
+  await user.click(within(dialog).getByRole('button', { name: i18n.t('opportunities.archive') }))
+
+  expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({ archiveReason: null })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(await screen.findByText(i18n.t('opportunities.emptyOpen'))).toBeDefined()
+})
+
+it('shows archive dates and read-only expandable reasons', async () => {
+  const withReason = { ...archived, id: 'with-reason', title: 'With reason', archiveReason: 'Full reason\nSecond line' }
+  fetch.mockResolvedValueOnce(Response.json([archived, withReason]))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await screen.findByText(i18n.t('opportunities.emptyOpen'))
+  await user.click(screen.getByRole('tab', { name: i18n.t('opportunities.archived') }))
+  const card = screen.getByRole('article', { name: withReason.title })
+  const noReason = screen.getByRole('article', { name: archived.title })
+
+  expect(card.querySelector('time')?.dateTime).toBe(archived.archivedAt)
+  expect(card.querySelector('hr')).not.toBeNull()
+  expect(within(noReason).queryByRole('button', { name: i18n.t('opportunities.showReason') })).toBeNull()
+  const toggle = within(card).getByRole('button', { name: i18n.t('opportunities.showReason') })
+  const reason = within(card).getByText<HTMLElement>(withReason.archiveReason, { normalizer: (value) => value })
+  expect(toggle.getAttribute('aria-controls')).toBe(reason.id)
+  expect(reason.hidden).toBe(true)
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+
+  await user.click(toggle)
+
+  expect(reason.hidden).toBe(false)
+  expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  expect(within(card).queryByRole('textbox')).toBeNull()
+
+  await act(async () => { await i18n.changeLanguage('en') })
+
+  expect(within(card).getByText(i18n.t('opportunities.archivedOn', {
+    date: new Intl.DateTimeFormat('en', { dateStyle: 'short' }).format(new Date(archived.archivedAt)),
+  }))).toBeDefined()
+
+  await user.click(within(card).getByRole('button', { name: i18n.t('opportunities.hideReason') }))
+
+  expect(reason.hidden).toBe(true)
   expect(fetch).toHaveBeenCalledTimes(1)
 })
