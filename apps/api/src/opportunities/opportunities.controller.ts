@@ -3,6 +3,7 @@ import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { CreateOpportunityPipe, type CreateOpportunityInput } from './create-opportunity.pipe.js';
 import { OpportunitiesService } from './opportunities.service.js';
 import { ArchiveOpportunityPipe, type ArchiveOpportunityInput } from './archive-opportunity.pipe.js';
+import { UpdateOpportunityPipe, type UpdateOpportunityInput } from './update-opportunity.pipe.js';
 
 @Controller('opportunities')
 export class OpportunitiesController {
@@ -37,6 +38,15 @@ export class OpportunitiesController {
   @Patch(':id/reopen')
   reopen(@Session() session: UserSession, @Param('id') id: string) {
     return this.opportunities.reopen(session.user.id, id);
+  }
+
+  @Patch(':id')
+  update(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body(new UpdateOpportunityPipe()) input: UpdateOpportunityInput,
+  ) {
+    return this.opportunities.update(session.user.id, id, input);
   }
 
   @Delete(':id')

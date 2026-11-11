@@ -552,4 +552,193 @@ describe('Opportunities (PostgreSQL)', () => {
     expect(responses.find((response) => response.status === 204)?.text).toBe('');
     expect(await prisma.opportunity.findUnique({ where: { id: opportunity.id } })).toBeNull();
   });
+
+  it('requires authentication to edit an opportunity', async () => {
+    await request(app.getHttpServer())
+      .patch(`/opportunities/${randomUUID()}`)
+      .send({ title: 'Updated role' })
+      .expect(401);
+  });
+
+  it('updates only supplied fields and preserves omitted values', async () => {
+    const opportunity = await prisma.opportunity.create({
+      data: {
+        id: randomUUID(), userId: owner.id, title: 'Original role',
+        company: 'Original company', url: 'https://example.com/original',
+      },
+    });
+
+    const { body } = await request(app.getHttpServer())
+      .patch(`/opportunities/${opportunity.id}`)
+      .set('Cookie', owner.cookie)
+      .send({ title: '  Updated role  ' })
+      .expect(200);
+
+    expect(body).toEqual({
+      id: opportunity.id,
+      title: 'Updated role',
+      company: opportunity.company,
+      url: opportunity.url,
+      archivedAt: null,
+      archiveReason: null,
+      createdAt: opportunity.createdAt.toISOString(),
+      updatedAt: expect.any(String),
+    });
+    expect((await prisma.opportunity.findUniqueOrThrow({ where: { id: opportunity.id } })).userId).toBe(owner.id);
+
+    const unchanged = await request(app.getHttpServer())
+      .patch(`/opportunities/${opportunity.id}`)
+      .set('Cookie', owner.cookie)
+      .send({})
+      .expect(200);
+
+    expect(unchanged.body).toMatchObject({
+      id: opportunity.id, title: 'Updated role', company: opportunity.company, url: opportunity.url,
+    });
+  });
+
+  it('updates all editable fields on an open opportunity', async () => {
+    const opportunity = await prisma.opportunity.create({
+      data: {
+        id: randomUUID(), userId: owner.id, title: 'Old role',
+        company: 'Old company', url: 'https://example.com/old',
+      },
+    });
+    const prefix = 'https://example.com/';
+    const url = prefix + 'a'.repeat(2048 - prefix.length);
+
+    const { body } = await request(app.getHttpServer())
+      .patch(`/opportunities/${opportunity.id}`)
+      .set('Cookie', owner.cookie)
+      .send({ title: `  ${'t'.repeat(200)}  `, company: `  ${'c'.repeat(200)}  `, url: `  ${url}  ` })
+      .expect(200);
+
+    expect(body).toMatchObject({
+      id: opportunity.id,
+      title: 't'.repeat(200),
+      company: 'c'.repeat(200),
+      url,
+      archivedAt: null,
+      archiveReason: null,
+    });
+  });
+
+  it('returns 409 when editing an archived opportunity without changing or reopening it', async () => {
+    const opportunity = await prisma.opportunity.create({
+      data: {
+        id: randomUUID(), userId: owner.id, title: 'Archived role',
+        company: 'Original company', url: 'https://example.com/old',
+        archivedAt: new Date(), archiveReason: 'Original reason',
+      },
+    });
+
+    const { body } = await request(app.getHttpServer())
+      .patch(`/opportunities/${opportunity.id}`)
+      .set('Cookie', owner.cookie)
+      .send({ title: 'Unauthorized change', company: null, url: null })
+      .expect(409);
+
+    expect(body).toMatchObject({ statusCode: 409, error: 'Conflict', message: expect.any(String) });
+    expect(await prisma.opportunity.findUniqueOrThrow({ where: { id: opportunity.id } })).toEqual(opportunity);
+  });
+
+  it('clears optional fields with null or blank values without changing the title', async () => {
+    const opportunity = await prisma.opportunity.create({
+      data: {
+        id: randomUUID(), userId: owner.id, title: 'Keep this title',
+        company: 'Original company', url: 'https://example.com/job',
+      },
+    });
+
+    const first = await request(app.getHttpServer())
+      .patch(`/opportunities/${opportunity.id}`)
+      .set('Cookie', owner.cookie)
+      .send({ company: ' \t ', url: null })
+      .expect(200);
+
+    expect(first.body).toMatchObject({ title: opportunity.title, company: null, url: null });
+
+    const second = await request(app.getHttpServer())
+      .patch(`/opportunities/${opportunity.id}`)
+      .set('Cookie', owner.cookie)
+      .send({ company: null, url: ' \t ' })
+      .expect(200);
+
+    expect(second.body).toMatchObject({ title: opportunity.title, company: null, url: null });
+  });
+
+  it('rejects invalid edits and server-managed fields without changing the opportunity', async () => {
+    const opportunity = await prisma.opportunity.create({
+      data: { id: randomUUID(), userId: owner.id, title: 'Original role', company: 'Example' },
+    });
+    const invalidInputs = [
+      [],
+      ...[null, '', ' \t ', 'a'.repeat(201), 12, true, [], {}].map((title) => ({ title })),
+      ...['a'.repeat(201), 12, true, [], {}].map((company) => ({ company })),
+      ...[12, true, [], {}, '/jobs/123', 'ftp://example.com', `https://example.com/${'a'.repeat(2048)}`]
+        .map((url) => ({ url })),
+      ...['extra', 'id', 'userId', 'archivedAt', 'archiveReason', 'createdAt', 'updatedAt']
+        .map((field) => ({ [field]: 'client-provided' })),
+    ];
+
+    for (const input of invalidInputs) {
+      const { body } = await request(app.getHttpServer())
+        .patch(`/opportunities/${opportunity.id}`)
+        .set('Cookie', owner.cookie)
+        .send(input)
+        .expect(400);
+
+      expect(body).toMatchObject({ statusCode: 400, error: 'Bad Request', message: expect.any(String) });
+    }
+
+    expect(await prisma.opportunity.findUniqueOrThrow({ where: { id: opportunity.id } })).toEqual(opportunity);
+  });
+
+  it('returns 404 for missing or another user opportunities without changing them', async () => {
+    const otherOwner = await register();
+    const opportunity = await prisma.opportunity.create({
+      data: { id: randomUUID(), userId: otherOwner.id, title: 'Private role' },
+    });
+    const archivedOpportunity = await prisma.opportunity.create({
+      data: { id: randomUUID(), userId: otherOwner.id, title: 'Private archived role', archivedAt: new Date() },
+    });
+
+    for (const id of [randomUUID(), opportunity.id, archivedOpportunity.id]) {
+      await request(app.getHttpServer())
+        .patch(`/opportunities/${id}`)
+        .set('Cookie', owner.cookie)
+        .send({ title: 'Unauthorized edit' })
+        .expect(404);
+    }
+
+    expect(await prisma.opportunity.findUniqueOrThrow({ where: { id: opportunity.id } })).toEqual(opportunity);
+    expect(await prisma.opportunity.findUniqueOrThrow({ where: { id: archivedOpportunity.id } })).toEqual(archivedOpportunity);
+  });
+
+  it('keeps archive and edit results consistent when requests race', async () => {
+    const opportunity = await prisma.opportunity.create({
+      data: { id: randomUUID(), userId: owner.id, title: 'Original role' },
+    });
+    const path = `/opportunities/${opportunity.id}`;
+
+    const [edited, archived] = await Promise.all([
+      request(app.getHttpServer()).patch(path).set('Cookie', owner.cookie).send({ title: 'Edited role' }),
+      request(app.getHttpServer()).patch(`${path}/archive`).set('Cookie', owner.cookie).send({ archiveReason: 'Filled' }),
+    ]);
+
+    expect(archived.status).toBe(200);
+    expect([200, 409]).toContain(edited.status);
+    const stored = await prisma.opportunity.findUniqueOrThrow({ where: { id: opportunity.id } });
+    expect(stored.title).toBe(edited.status === 200 ? 'Edited role' : 'Original role');
+    expect(stored.archivedAt).not.toBeNull();
+    expect(stored.archiveReason).toBe('Filled');
+
+    await request(app.getHttpServer())
+      .patch(path)
+      .set('Cookie', owner.cookie)
+      .send({ title: 'Late edit' })
+      .expect(409);
+
+    expect(await prisma.opportunity.findUniqueOrThrow({ where: { id: opportunity.id } })).toEqual(stored);
+  });
 });

@@ -4,6 +4,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateOpportunityInput } from './create-opportunity.pipe.js';
 import type { ArchiveOpportunityInput } from './archive-opportunity.pipe.js';
+import type { UpdateOpportunityInput } from './update-opportunity.pipe.js';
 
 const opportunitySelect = {
   id: true,
@@ -88,5 +89,27 @@ export class OpportunitiesService {
     if (count === 0) {
       throw new NotFoundException('Opportunity not found');
     }
+  }
+
+  async update(userId: string, id: string, input: UpdateOpportunityInput) {
+    const [opportunity] = await this.prisma.opportunity.updateManyAndReturn({
+      where: { id, userId, archivedAt: null },
+      data: input,
+      select: opportunitySelect,
+    });
+
+    if (opportunity) {
+      return opportunity;
+    }
+
+    const existing = await this.prisma.opportunity.findFirst({
+      where: { id, userId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('Opportunity not found');
+    }
+
+    throw new ConflictException('Opportunity is archived');
   }
 }
