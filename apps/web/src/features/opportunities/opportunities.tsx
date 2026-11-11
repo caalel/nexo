@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { NavigationIcon } from '../../layouts/navigation-icon'
 import { CreateOpportunityDialog } from './create-opportunity-dialog'
 import { ArchiveOpportunityDialog } from './archive-opportunity-dialog'
+import { DeleteOpportunityDialog } from './delete-opportunity-dialog'
 import { OpportunityCard } from './opportunity-card'
 import { listOpportunities, type Opportunity } from './opportunities-api'
 
@@ -17,6 +18,7 @@ export function Opportunities() {
   const [tab, setTab] = useState<Tab>('open')
   const [creating, setCreating] = useState(false)
   const [archiveTarget, setArchiveTarget] = useState<Opportunity | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Opportunity | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -49,6 +51,12 @@ export function Opportunities() {
   }
 
   function reopened() {
+    setStatus('loading')
+    setAttempt((current) => current + 1)
+  }
+
+  function deleted() {
+    setDeleteTarget(null)
     setStatus('loading')
     setAttempt((current) => current + 1)
   }
@@ -206,6 +214,7 @@ export function Opportunities() {
                   key={opportunity.id}
                   opportunity={opportunity}
                   onArchive={setArchiveTarget}
+                  onDelete={setDeleteTarget}
                   onReopened={reopened}
                 />
               ))}
@@ -220,6 +229,13 @@ export function Opportunities() {
           opportunity={archiveTarget}
           onClose={() => setArchiveTarget(null)}
           onArchived={archived}
+        />
+      )}
+      {deleteTarget && (
+        <DeleteOpportunityDialog
+          opportunity={deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          onDeleted={deleted}
         />
       )}
     </>

@@ -5,10 +5,11 @@ import { reopenOpportunity, type Opportunity } from './opportunities-api'
 interface OpportunityCardProps {
   opportunity: Opportunity
   onArchive: (opportunity: Opportunity) => void
+  onDelete: (opportunity: Opportunity) => void
   onReopened: () => void
 }
 
-export function OpportunityCard({ opportunity, onArchive, onReopened }: OpportunityCardProps) {
+export function OpportunityCard({ opportunity, onArchive, onDelete, onReopened }: OpportunityCardProps) {
   const { t, i18n } = useTranslation()
   const [reasonOpen, setReasonOpen] = useState(false)
   const [pending, setPending] = useState(false)
@@ -89,30 +90,52 @@ export function OpportunityCard({ opportunity, onArchive, onReopened }: Opportun
               </time>
             </p>
           )}
-          <button
-            type="button"
-            disabled={pending}
-            aria-busy={pending}
-            aria-describedby={failed ? errorId : undefined}
-            aria-haspopup={archived ? undefined : 'dialog'}
-            aria-label={t(archived ? 'opportunities.reopenAction' : 'opportunities.archiveAction', { title: opportunity.title })}
-            title={pending ? t('opportunities.reopening') : t(archived ? 'opportunities.reopen' : 'opportunities.archive')}
-            onClick={archived ? reopen : () => onArchive(opportunity)}
-            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-nexo-border/50 text-nexo-muted transition-colors enabled:hover:border-nexo-accent/50 enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-nexo-accent disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
-          >
-            <svg
-              className="size-4 fill-none stroke-current"
-              viewBox="0 0 24 24"
-              strokeWidth="1.65"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={pending}
+              aria-busy={pending}
+              aria-describedby={failed ? errorId : undefined}
+              aria-haspopup={archived ? undefined : 'dialog'}
+              aria-label={t(archived ? 'opportunities.reopenAction' : 'opportunities.archiveAction', { title: opportunity.title })}
+              title={pending ? t('opportunities.reopening') : t(archived ? 'opportunities.reopen' : 'opportunities.archive')}
+              onClick={archived ? reopen : () => onArchive(opportunity)}
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-nexo-border/50 text-nexo-muted transition-colors enabled:hover:border-nexo-accent/50 enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-nexo-accent disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
             >
-              <rect x="3" y="4" width="18" height="4" rx="1.5" />
-              <path d="M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8" />
-              <path d={archived ? 'M12 11v6M9 14l3-3 3 3' : 'M10 12h4'} />
-            </svg>
-          </button>
+              <svg
+                className="size-4 fill-none stroke-current"
+                viewBox="0 0 24 24"
+                strokeWidth="1.65"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="3" y="4" width="18" height="4" rx="1.5" />
+                <path d="M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8" />
+                <path d={archived ? 'M12 11v6M9 14l3-3 3 3' : 'M10 12h4'} />
+              </svg>
+            </button>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-label={t('opportunities.deleteAction', { title: opportunity.title })}
+              title={t('opportunities.delete')}
+              onClick={() => onDelete(opportunity)}
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-nexo-border/50 text-nexo-muted transition-colors hover:border-nexo-error/50 hover:text-nexo-error focus-visible:outline-2 focus-visible:outline-nexo-accent motion-reduce:transition-none"
+            >
+              <svg
+                className="size-3.5 fill-none stroke-current"
+                viewBox="0 0 24 24"
+                strokeWidth="1.65"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
+                <path d="M10 11v6M14 11v6" />
+              </svg>
+            </button>
+          </div>
         </div>
       </div>
 

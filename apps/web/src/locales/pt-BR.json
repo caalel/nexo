@@ -31,6 +31,10 @@
     "open": "Abertas",
     "archived": "Arquivadas",
     "archive": "Arquivar oportunidade",
+    "delete": "Excluir oportunidade",
+    "deleteAction": "Excluir {{title}}",
+    "deleteDescription": "A oportunidade “{{title}}” será excluída permanentemente. Esta ação não pode ser desfeita.",
+    "deleting": "Excluindo...",
     "archiveAction": "Arquivar {{title}}",
     "archiveDescription": "A oportunidade “{{title}}” será movida para Arquivadas. Se quiser, informe um motivo.",
     "archiveReason": "Motivo do arquivamento",
@@ -69,7 +73,8 @@
       "loadFailed": "Não foi possível carregar as oportunidades. Tente novamente.",
       "createFailed": "Não foi possível salvar a oportunidade. Confira os campos e tente novamente.",
       "archiveFailed": "Não foi possível arquivar a oportunidade. Tente novamente.",
-      "reopenFailed": "Não foi possível reabrir a oportunidade. Tente novamente."
+      "reopenFailed": "Não foi possível reabrir a oportunidade. Tente novamente.",
+      "deleteFailed": "Não foi possível excluir a oportunidade. Tente novamente."
     }
   },
   "navigation": {

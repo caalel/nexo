@@ -507,3 +507,114 @@ it('shows archive dates and read-only expandable reasons', async () => {
   expect(reason.hidden).toBe(true)
   expect(fetch).toHaveBeenCalledTimes(1)
 })
+
+it.each([['open', opportunity], ['archived', archived]] as const)(
+  'confirms permanent deletion from the %s tab and refreshes only through GET',
+  async (tab, target) => {
+    let completeDelete!: (response: Response) => void
+    let completeList!: (response: Response) => void
+    fetch.mockResolvedValueOnce(Response.json([opportunity, archived]))
+      .mockReturnValueOnce(new Promise<Response>((resolve) => { completeDelete = resolve }))
+      .mockReturnValueOnce(new Promise<Response>((resolve) => { completeList = resolve }))
+    const user = userEvent.setup()
+    render(<App />, { wrapper: BrowserRouter })
+    await screen.findByRole('article', { name: opportunity.title })
+    if (tab === 'archived') {
+      await user.click(screen.getByRole('tab', { name: i18n.t('opportunities.archived') }))
+    }
+
+    await user.click(screen.getByRole('button', { name: i18n.t('opportunities.deleteAction', { title: target.title }) }))
+
+    const dialog = screen.getByRole('dialog', { name: i18n.t('opportunities.delete') })
+    expect(within(dialog).getByText(i18n.t('opportunities.deleteDescription', { title: target.title }))).toBeDefined()
+    expect(fetch).toHaveBeenCalledTimes(1)
+
+    const form = within(dialog).getByRole('form')
+    act(() => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(String(fetch.mock.calls[1][0])).toBe(new URL(`/opportunities/${target.id}`, import.meta.env.VITE_API_URL).href)
+    expect(fetch.mock.calls[1][1]).toMatchObject({ method: 'DELETE', credentials: 'include' })
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: i18n.t('opportunities.deleting') }).disabled).toBe(true)
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: i18n.t('opportunities.cancel') }).disabled).toBe(true)
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: i18n.t('opportunities.close') }).disabled).toBe(true)
+    const cancellation = new Event('cancel', { cancelable: true })
+    fireEvent(dialog, cancellation)
+    expect(cancellation.defaultPrevented).toBe(true)
+    expect(screen.getByRole('article', { name: target.title })).toBeDefined()
+
+    await act(async () => completeDelete(new Response(null, { status: 204 })))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(fetch).toHaveBeenCalledTimes(3)
+    expect(fetch.mock.calls[2][1]).toMatchObject({ method: 'GET', credentials: 'include' })
+    expect(screen.getByRole('article', { name: target.title })).toBeDefined()
+    expect(screen.getByRole('tab', { name: i18n.t(`opportunities.${tab}`) }).getAttribute('aria-selected')).toBe('true')
+
+    await act(async () => completeList(Response.json([opportunity, archived].filter((item) => item.id !== target.id))))
+
+    expect(screen.queryByRole('article', { name: target.title })).toBeNull()
+    expect(screen.getByRole('tab', { name: i18n.t(`opportunities.${tab}`) }).getAttribute('aria-selected')).toBe('true')
+  },
+)
+
+it('cancels deletion through Cancel, Close and Escape without a request', async () => {
+  fetch.mockResolvedValueOnce(Response.json([opportunity]))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await screen.findByRole('article', { name: opportunity.title })
+
+  for (const action of ['cancel', 'close', 'escape']) {
+    await user.click(screen.getByRole('button', { name: i18n.t('opportunities.deleteAction', { title: opportunity.title }) }))
+    const dialog = screen.getByRole('dialog')
+    if (action === 'escape') {
+      const cancellation = new Event('cancel', { cancelable: true })
+      fireEvent(dialog, cancellation)
+      expect(cancellation.defaultPrevented).toBe(true)
+    } else {
+      await user.click(within(dialog).getByRole('button', {
+        name: i18n.t(action === 'cancel' ? 'opportunities.cancel' : 'opportunities.close'),
+      }))
+    }
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+  }
+
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it.each(['server', 'network'] as const)('keeps the deletion dialog open after a %s failure and allows retry', async (failure) => {
+  fetch.mockResolvedValueOnce(Response.json([opportunity]))
+  if (failure === 'server') {
+    fetch.mockResolvedValueOnce(Response.json({ message: 'Internal details' }, { status: 500 }))
+  } else {
+    fetch.mockRejectedValueOnce(new Error('Internal details'))
+  }
+  fetch.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(Response.json([]))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await screen.findByRole('article', { name: opportunity.title })
+  await user.click(screen.getByRole('button', { name: i18n.t('opportunities.deleteAction', { title: opportunity.title }) }))
+  const dialog = screen.getByRole('dialog')
+
+  await user.click(within(dialog).getByRole('button', { name: i18n.t('opportunities.delete') }))
+
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  expect(within(dialog).getByRole('alert').textContent).toBe(i18n.t('opportunities.errors.deleteFailed'))
+  expect(within(dialog).getByRole('alert').textContent).not.toContain('Internal details')
+  expect(screen.getByRole('article', { name: opportunity.title })).toBeDefined()
+  expect(fetch).toHaveBeenCalledTimes(2)
+
+  await act(async () => { await i18n.changeLanguage('en') })
+
+  expect(within(dialog).getByRole('alert').textContent).toBe(i18n.t('opportunities.errors.deleteFailed'))
+  await user.click(within(dialog).getByRole('button', { name: i18n.t('opportunities.delete') }))
+
+  expect(await screen.findByText(i18n.t('opportunities.emptyOpen'))).toBeDefined()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(fetch).toHaveBeenCalledTimes(4)
+})

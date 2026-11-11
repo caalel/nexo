@@ -31,6 +31,10 @@
     "open": "Open",
     "archived": "Archived",
     "archive": "Archive opportunity",
+    "delete": "Delete opportunity",
+    "deleteAction": "Delete {{title}}",
+    "deleteDescription": "The opportunity “{{title}}” will be permanently deleted. This action cannot be undone.",
+    "deleting": "Deleting...",
     "archiveAction": "Archive {{title}}",
     "archiveDescription": "The opportunity “{{title}}” will be moved to Archived. You can provide a reason if you'd like.",
     "archiveReason": "Archive reason",
@@ -69,7 +73,8 @@
       "loadFailed": "Couldn't load opportunities. Please try again.",
       "createFailed": "Couldn't save the opportunity. Check the fields and try again.",
       "archiveFailed": "Couldn't archive the opportunity. Please try again.",
-      "reopenFailed": "Couldn't reopen the opportunity. Please try again."
+      "reopenFailed": "Couldn't reopen the opportunity. Please try again.",
+      "deleteFailed": "Couldn't delete the opportunity. Please try again."
     }
   },
   "navigation": {

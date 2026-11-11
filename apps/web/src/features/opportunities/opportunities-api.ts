@@ -71,3 +71,14 @@ export async function reopenOpportunity(id: string): Promise<Opportunity> {
 
   return response.json()
 }
+
+export async function deleteOpportunity(id: string): Promise<void> {
+  const response = await fetch(new URL(`/opportunities/${encodeURIComponent(id)}`, import.meta.env.VITE_API_URL), {
+    method: 'DELETE',
+    credentials: 'include',
+  })
+
+  if (!response.ok) {
+    throw new Error('Could not delete opportunity')
+  }
+}
