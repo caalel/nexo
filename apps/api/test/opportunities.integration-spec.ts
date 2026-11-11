@@ -489,4 +489,67 @@ describe('Opportunities (PostgreSQL)', () => {
     expect(stored.archiveReason).toBeNull();
     expect(stored.updatedAt.toISOString()).toBe(reopened.updatedAt);
   });
+
+  it('requires authentication to delete an opportunity', async () => {
+    await request(app.getHttpServer())
+      .delete(`/opportunities/${randomUUID()}`)
+      .expect(401);
+  });
+
+  it.each([false, true])('permanently deletes an opportunity when archived is %s', async (archived) => {
+    const opportunity = await prisma.opportunity.create({
+      data: {
+        id: randomUUID(),
+        userId: owner.id,
+        title: 'Delete this role',
+        archivedAt: archived ? new Date() : null,
+        archiveReason: archived ? 'No longer relevant' : null,
+      },
+    });
+    const path = `/opportunities/${opportunity.id}`;
+
+    const response = await request(app.getHttpServer())
+      .delete(path)
+      .set('Cookie', owner.cookie)
+      .expect(204);
+
+    expect(response.text).toBe('');
+    expect(await prisma.opportunity.findUnique({ where: { id: opportunity.id } })).toBeNull();
+
+    await request(app.getHttpServer())
+      .delete(path)
+      .set('Cookie', owner.cookie)
+      .expect(404);
+  });
+
+  it('returns 404 for missing or another user opportunities without deleting them', async () => {
+    const otherOwner = await register();
+    const opportunity = await prisma.opportunity.create({
+      data: { id: randomUUID(), userId: otherOwner.id, title: 'Private role' },
+    });
+
+    for (const id of [randomUUID(), opportunity.id]) {
+      await request(app.getHttpServer())
+        .delete(`/opportunities/${id}`)
+        .set('Cookie', owner.cookie)
+        .expect(404);
+    }
+
+    expect(await prisma.opportunity.findUnique({ where: { id: opportunity.id } })).toEqual(opportunity);
+  });
+
+  it('allows only one of two concurrent deletes', async () => {
+    const opportunity = await prisma.opportunity.create({
+      data: { id: randomUUID(), userId: owner.id, title: 'Delete only once' },
+    });
+    const path = `/opportunities/${opportunity.id}`;
+
+    const responses = await Promise.all([0, 1].map(() =>
+      request(app.getHttpServer()).delete(path).set('Cookie', owner.cookie),
+    ));
+
+    expect(responses.map((response) => response.status).sort()).toEqual([204, 404]);
+    expect(responses.find((response) => response.status === 204)?.text).toBe('');
+    expect(await prisma.opportunity.findUnique({ where: { id: opportunity.id } })).toBeNull();
+  });
 });

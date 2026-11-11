@@ -79,4 +79,14 @@ export class OpportunitiesService {
 
     throw new ConflictException('Opportunity is already open');
   }
+
+  async remove(userId: string, id: string) {
+    const { count } = await this.prisma.opportunity.deleteMany({
+      where: { id, userId },
+    });
+
+    if (count === 0) {
+      throw new NotFoundException('Opportunity not found');
+    }
+  }
 }

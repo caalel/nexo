@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { CreateOpportunityPipe, type CreateOpportunityInput } from './create-opportunity.pipe.js';
 import { OpportunitiesService } from './opportunities.service.js';
@@ -37,5 +37,11 @@ export class OpportunitiesController {
   @Patch(':id/reopen')
   reopen(@Session() session: UserSession, @Param('id') id: string) {
     return this.opportunities.reopen(session.user.id, id);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  remove(@Session() session: UserSession, @Param('id') id: string) {
+    return this.opportunities.remove(session.user.id, id);
   }
 }
