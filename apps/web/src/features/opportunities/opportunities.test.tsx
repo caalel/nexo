@@ -618,3 +618,190 @@ it.each(['server', 'network'] as const)('keeps the deletion dialog open after a 
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(fetch).toHaveBeenCalledTimes(4)
 })
+
+it('shows edit only for open opportunities and opens a prefilled dialog', async () => {
+  fetch.mockResolvedValueOnce(Response.json([opportunity, archived]))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  const card = await screen.findByRole('article', { name: opportunity.title })
+
+  await user.click(within(card).getByRole('button', { name: i18n.t('opportunities.editAction', { title: opportunity.title }) }))
+
+  const dialog = screen.getByRole('dialog', { name: i18n.t('opportunities.edit') })
+  expect(within(dialog).getByLabelText<HTMLInputElement>(i18n.t('opportunities.title')).value).toBe(opportunity.title)
+  expect(within(dialog).getByLabelText<HTMLInputElement>(i18n.t('opportunities.company')).value).toBe(opportunity.company)
+  expect(within(dialog).getByLabelText<HTMLInputElement>(i18n.t('opportunities.url')).value).toBe(opportunity.url)
+  expect(fetch).toHaveBeenCalledTimes(1)
+
+  await user.click(within(dialog).getByRole('button', { name: i18n.t('opportunities.cancel') }))
+  await user.click(screen.getByRole('tab', { name: i18n.t('opportunities.archived') }))
+
+  const archivedCard = screen.getByRole('article', { name: archived.title })
+  expect(within(archivedCard).queryByRole('button', { name: i18n.t('opportunities.editAction', { title: archived.title }) })).toBeNull()
+})
+
+it('saves edited fields once, then refreshes through GET without changing the selected tab', async () => {
+  let completeEdit!: (response: Response) => void
+  let completeList!: (response: Response) => void
+  const updated = { ...opportunity, title: 'Updated role', company: 'New company', url: 'https://example.com/new' }
+  fetch.mockResolvedValueOnce(Response.json([opportunity, archived]))
+    .mockReturnValueOnce(new Promise<Response>((resolve) => { completeEdit = resolve }))
+    .mockReturnValueOnce(new Promise<Response>((resolve) => { completeList = resolve }))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  const card = await screen.findByRole('article', { name: opportunity.title })
+  await user.click(within(card).getByRole('button', { name: i18n.t('opportunities.editAction', { title: opportunity.title }) }))
+  const dialog = screen.getByRole('dialog')
+
+  await user.clear(within(dialog).getByLabelText(i18n.t('opportunities.title')))
+  await user.type(within(dialog).getByLabelText(i18n.t('opportunities.title')), '  Updated role  ')
+  await user.clear(within(dialog).getByLabelText(i18n.t('opportunities.company')))
+  await user.type(within(dialog).getByLabelText(i18n.t('opportunities.company')), '  New company  ')
+  await user.clear(within(dialog).getByLabelText(i18n.t('opportunities.url')))
+  await user.type(within(dialog).getByLabelText(i18n.t('opportunities.url')), '  https://example.com/new  ')
+  const form = within(dialog).getByRole('form')
+
+  act(() => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  })
+
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(String(fetch.mock.calls[1][0])).toBe(new URL(`/opportunities/${opportunity.id}`, import.meta.env.VITE_API_URL).href)
+  expect(fetch.mock.calls[1][1]).toMatchObject({ method: 'PATCH', credentials: 'include' })
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ title: updated.title, company: updated.company, url: updated.url })
+  expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: i18n.t('opportunities.saving') }).disabled).toBe(true)
+  expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: i18n.t('opportunities.cancel') }).disabled).toBe(true)
+  expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: i18n.t('opportunities.close') }).disabled).toBe(true)
+  const cancellation = new Event('cancel', { cancelable: true })
+  fireEvent(dialog, cancellation)
+  expect(cancellation.defaultPrevented).toBe(true)
+  expect(screen.getByRole('article', { name: opportunity.title })).toBeDefined()
+
+  await act(async () => completeEdit(Response.json(updated)))
+
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(fetch.mock.calls[2][1]).toMatchObject({ method: 'GET', credentials: 'include' })
+  expect(screen.getByRole('article', { name: opportunity.title })).toBeDefined()
+  expect(screen.getByRole('tab', { name: i18n.t('opportunities.open') }).getAttribute('aria-selected')).toBe('true')
+
+  await act(async () => completeList(Response.json([updated, archived])))
+
+  expect(screen.getByRole('article', { name: updated.title })).toBeDefined()
+  expect(screen.queryByRole('article', { name: opportunity.title })).toBeNull()
+  expect(screen.getByRole('tab', { name: i18n.t('opportunities.open') }).getAttribute('aria-selected')).toBe('true')
+})
+
+it('clears optional fields while keeping the title', async () => {
+  const updated = { ...opportunity, company: null, url: null }
+  fetch.mockResolvedValueOnce(Response.json([opportunity]))
+    .mockResolvedValueOnce(Response.json(updated))
+    .mockResolvedValueOnce(Response.json([updated]))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  const card = await screen.findByRole('article', { name: opportunity.title })
+  await user.click(within(card).getByRole('button', { name: i18n.t('opportunities.editAction', { title: opportunity.title }) }))
+  const dialog = screen.getByRole('dialog')
+
+  await user.clear(within(dialog).getByLabelText(i18n.t('opportunities.company')))
+  await user.type(within(dialog).getByLabelText(i18n.t('opportunities.company')), '   ')
+  await user.clear(within(dialog).getByLabelText(i18n.t('opportunities.url')))
+  await user.click(within(dialog).getByRole('button', { name: i18n.t('opportunities.saveChanges') }))
+
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ title: opportunity.title, company: null, url: null })
+  expect(await screen.findByRole('article', { name: opportunity.title })).toBeDefined()
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('cancels editing through Cancel, Close and Escape without saving', async () => {
+  fetch.mockResolvedValueOnce(Response.json([opportunity]))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  const card = await screen.findByRole('article', { name: opportunity.title })
+
+  for (const action of ['cancel', 'close', 'escape']) {
+    await user.click(within(card).getByRole('button', { name: i18n.t('opportunities.editAction', { title: opportunity.title }) }))
+    const dialog = screen.getByRole('dialog')
+    await user.clear(within(dialog).getByLabelText(i18n.t('opportunities.title')))
+    if (action === 'escape') {
+      const cancellation = new Event('cancel', { cancelable: true })
+      fireEvent(dialog, cancellation)
+      expect(cancellation.defaultPrevented).toBe(true)
+    } else {
+      await user.click(within(dialog).getByRole('button', {
+        name: i18n.t(action === 'cancel' ? 'opportunities.cancel' : 'opportunities.close'),
+      }))
+    }
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+  }
+
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it.each(['server', 'network'] as const)('keeps edited values after a %s failure and allows retry', async (failure) => {
+  const updated = { ...opportunity, title: 'Updated role', company: 'Edited company', url: 'https://example.com/edited' }
+  fetch.mockResolvedValueOnce(Response.json([opportunity]))
+  if (failure === 'server') {
+    fetch.mockResolvedValueOnce(Response.json({ message: 'Internal details' }, { status: 409 }))
+  } else {
+    fetch.mockRejectedValueOnce(new Error('Internal details'))
+  }
+  fetch.mockResolvedValueOnce(Response.json(updated))
+    .mockResolvedValueOnce(Response.json([updated]))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  const card = await screen.findByRole('article', { name: opportunity.title })
+  await user.click(within(card).getByRole('button', { name: i18n.t('opportunities.editAction', { title: opportunity.title }) }))
+  const dialog = screen.getByRole('dialog')
+  await user.clear(within(dialog).getByLabelText(i18n.t('opportunities.title')))
+  await user.type(within(dialog).getByLabelText(i18n.t('opportunities.title')), 'Updated role')
+  await user.clear(within(dialog).getByLabelText(i18n.t('opportunities.company')))
+  await user.type(within(dialog).getByLabelText(i18n.t('opportunities.company')), 'Edited company')
+  await user.clear(within(dialog).getByLabelText(i18n.t('opportunities.url')))
+  await user.type(within(dialog).getByLabelText(i18n.t('opportunities.url')), 'https://example.com/edited')
+
+  await user.click(within(dialog).getByRole('button', { name: i18n.t('opportunities.saveChanges') }))
+
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  expect(within(dialog).getByLabelText<HTMLInputElement>(i18n.t('opportunities.title')).value).toBe('Updated role')
+  expect(within(dialog).getByLabelText<HTMLInputElement>(i18n.t('opportunities.company')).value).toBe('Edited company')
+  expect(within(dialog).getByLabelText<HTMLInputElement>(i18n.t('opportunities.url')).value).toBe('https://example.com/edited')
+  expect(within(dialog).getByRole('alert').textContent).toBe(i18n.t('opportunities.errors.editFailed'))
+  expect(within(dialog).getByRole('alert').textContent).not.toContain('Internal details')
+  expect(fetch).toHaveBeenCalledTimes(2)
+
+  await act(async () => { await i18n.changeLanguage('en') })
+
+  expect(within(dialog).getByRole('alert').textContent).toBe(i18n.t('opportunities.errors.editFailed'))
+  await user.click(within(dialog).getByRole('button', { name: i18n.t('opportunities.saveChanges') }))
+
+  expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({
+    title: updated.title, company: updated.company, url: updated.url,
+  })
+  expect(await screen.findByRole('article', { name: 'Updated role' })).toBeDefined()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(fetch).toHaveBeenCalledTimes(4)
+})
+
+it.each([
+  { field: 'title', value: '   ', error: 'titleRequired' },
+  { field: 'title', value: 'a'.repeat(201), error: 'titleLong' },
+  { field: 'company', value: 'a'.repeat(201), error: 'companyLong' },
+  { field: 'url', value: '/jobs/123', error: 'urlInvalid' },
+  { field: 'url', value: `https://example.com/${'a'.repeat(2048)}`, error: 'urlLong' },
+] as const)('validates edited $field with the creation rules: $error', async ({ field, value, error }) => {
+  fetch.mockResolvedValueOnce(Response.json([opportunity]))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  const card = await screen.findByRole('article', { name: opportunity.title })
+  await user.click(within(card).getByRole('button', { name: i18n.t('opportunities.editAction', { title: opportunity.title }) }))
+  const dialog = screen.getByRole('dialog')
+  fireEvent.change(within(dialog).getByLabelText(i18n.t(`opportunities.${field}`)), { target: { value } })
+
+  await user.click(within(dialog).getByRole('button', { name: i18n.t('opportunities.saveChanges') }))
+
+  expect(within(dialog).getByRole('alert').textContent).toBe(i18n.t(`opportunities.errors.${error}`))
+  expect(fetch).toHaveBeenCalledTimes(1)
+})

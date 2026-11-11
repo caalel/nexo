@@ -30,6 +30,9 @@
     "tabs": "Situação das oportunidades",
     "open": "Abertas",
     "archived": "Arquivadas",
+    "edit": "Editar oportunidade",
+    "editAction": "Editar {{title}}",
+    "editDescription": "Atualize os dados desta oportunidade.",
     "archive": "Arquivar oportunidade",
     "delete": "Excluir oportunidade",
     "deleteAction": "Excluir {{title}}",
@@ -62,6 +65,7 @@
     "close": "Fechar modal",
     "cancel": "Cancelar",
     "save": "Salvar oportunidade",
+    "saveChanges": "Salvar alterações",
     "saving": "Salvando...",
     "retry": "Tentar novamente",
     "errors": {
@@ -74,7 +78,8 @@
       "createFailed": "Não foi possível salvar a oportunidade. Confira os campos e tente novamente.",
       "archiveFailed": "Não foi possível arquivar a oportunidade. Tente novamente.",
       "reopenFailed": "Não foi possível reabrir a oportunidade. Tente novamente.",
-      "deleteFailed": "Não foi possível excluir a oportunidade. Tente novamente."
+      "deleteFailed": "Não foi possível excluir a oportunidade. Tente novamente.",
+      "editFailed": "Não foi possível editar a oportunidade. Tente novamente."
     }
   },
   "navigation": {

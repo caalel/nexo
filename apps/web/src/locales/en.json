@@ -30,6 +30,9 @@
     "tabs": "Opportunity status",
     "open": "Open",
     "archived": "Archived",
+    "edit": "Edit opportunity",
+    "editAction": "Edit {{title}}",
+    "editDescription": "Update this opportunity's details.",
     "archive": "Archive opportunity",
     "delete": "Delete opportunity",
     "deleteAction": "Delete {{title}}",
@@ -62,6 +65,7 @@
     "close": "Close modal",
     "cancel": "Cancel",
     "save": "Save opportunity",
+    "saveChanges": "Save changes",
     "saving": "Saving...",
     "retry": "Try again",
     "errors": {
@@ -74,7 +78,8 @@
       "createFailed": "Couldn't save the opportunity. Check the fields and try again.",
       "archiveFailed": "Couldn't archive the opportunity. Please try again.",
       "reopenFailed": "Couldn't reopen the opportunity. Please try again.",
-      "deleteFailed": "Couldn't delete the opportunity. Please try again."
+      "deleteFailed": "Couldn't delete the opportunity. Please try again.",
+      "editFailed": "Couldn't update the opportunity. Please try again."
     }
   },
   "navigation": {

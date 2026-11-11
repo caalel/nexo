@@ -6,10 +6,11 @@ interface OpportunityCardProps {
   opportunity: Opportunity
   onArchive: (opportunity: Opportunity) => void
   onDelete: (opportunity: Opportunity) => void
+  onEdit: (opportunity: Opportunity) => void
   onReopened: () => void
 }
 
-export function OpportunityCard({ opportunity, onArchive, onDelete, onReopened }: OpportunityCardProps) {
+export function OpportunityCard({ opportunity, onArchive, onDelete, onEdit, onReopened }: OpportunityCardProps) {
   const { t, i18n } = useTranslation()
   const [reasonOpen, setReasonOpen] = useState(false)
   const [pending, setPending] = useState(false)
@@ -91,6 +92,28 @@ export function OpportunityCard({ opportunity, onArchive, onDelete, onReopened }
             </p>
           )}
           <div className="flex items-center gap-1.5">
+            {!archived && (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-label={t('opportunities.editAction', { title: opportunity.title })}
+                title={t('opportunities.edit')}
+                onClick={() => onEdit(opportunity)}
+                className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-nexo-border/50 text-nexo-muted transition-colors hover:border-nexo-accent/50 hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-nexo-accent motion-reduce:transition-none"
+              >
+                <svg
+                  className="size-3.5 fill-none stroke-current"
+                  viewBox="0 0 24 24"
+                  strokeWidth="1.65"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" />
+                </svg>
+              </button>
+            )}
             <button
               type="button"
               disabled={pending}

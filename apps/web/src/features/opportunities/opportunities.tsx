@@ -4,6 +4,7 @@ import { NavigationIcon } from '../../layouts/navigation-icon'
 import { CreateOpportunityDialog } from './create-opportunity-dialog'
 import { ArchiveOpportunityDialog } from './archive-opportunity-dialog'
 import { DeleteOpportunityDialog } from './delete-opportunity-dialog'
+import { EditOpportunityDialog } from './edit-opportunity-dialog'
 import { OpportunityCard } from './opportunity-card'
 import { listOpportunities, type Opportunity } from './opportunities-api'
 
@@ -19,6 +20,7 @@ export function Opportunities() {
   const [creating, setCreating] = useState(false)
   const [archiveTarget, setArchiveTarget] = useState<Opportunity | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Opportunity | null>(null)
+  const [editTarget, setEditTarget] = useState<Opportunity | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -57,6 +59,12 @@ export function Opportunities() {
 
   function deleted() {
     setDeleteTarget(null)
+    setStatus('loading')
+    setAttempt((current) => current + 1)
+  }
+
+  function edited() {
+    setEditTarget(null)
     setStatus('loading')
     setAttempt((current) => current + 1)
   }
@@ -215,6 +223,7 @@ export function Opportunities() {
                   opportunity={opportunity}
                   onArchive={setArchiveTarget}
                   onDelete={setDeleteTarget}
+                  onEdit={setEditTarget}
                   onReopened={reopened}
                 />
               ))}
@@ -236,6 +245,13 @@ export function Opportunities() {
           opportunity={deleteTarget}
           onClose={() => setDeleteTarget(null)}
           onDeleted={deleted}
+        />
+      )}
+      {editTarget && (
+        <EditOpportunityDialog
+          opportunity={editTarget}
+          onClose={() => setEditTarget(null)}
+          onEdited={edited}
         />
       )}
     </>

@@ -44,6 +44,21 @@ export async function createOpportunity(input: CreateOpportunityInput): Promise<
   return response.json()
 }
 
+export async function updateOpportunity(id: string, input: CreateOpportunityInput): Promise<Opportunity> {
+  const response = await fetch(new URL(`/opportunities/${encodeURIComponent(id)}`, import.meta.env.VITE_API_URL), {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+
+  if (!response.ok) {
+    throw new Error('Could not update opportunity')
+  }
+
+  return response.json()
+}
+
 export async function archiveOpportunity(id: string, archiveReason: string | null): Promise<Opportunity> {
   const response = await fetch(new URL(`/opportunities/${encodeURIComponent(id)}/archive`, import.meta.env.VITE_API_URL), {
     method: 'PATCH',
