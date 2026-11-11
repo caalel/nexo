@@ -1,19 +1,44 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Opportunity } from './opportunities-api'
+import { reopenOpportunity, type Opportunity } from './opportunities-api'
 
 interface OpportunityCardProps {
   opportunity: Opportunity
   onArchive: (opportunity: Opportunity) => void
+  onReopened: () => void
 }
 
-export function OpportunityCard({ opportunity, onArchive }: OpportunityCardProps) {
+export function OpportunityCard({ opportunity, onArchive, onReopened }: OpportunityCardProps) {
   const { t, i18n } = useTranslation()
   const [reasonOpen, setReasonOpen] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const reopening = useRef(false)
   const archived = opportunity.archivedAt !== null
   const dateFormat = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'short' })
   const titleId = `opportunity-${opportunity.id}-title`
   const reasonId = `opportunity-${opportunity.id}-reason`
+  const errorId = `opportunity-${opportunity.id}-reopen-error`
+
+  async function reopen() {
+    if (reopening.current) {
+      return
+    }
+
+    reopening.current = true
+    setPending(true)
+    setFailed(false)
+
+    try {
+      await reopenOpportunity(opportunity.id)
+      onReopened()
+    } catch {
+      setFailed(true)
+    } finally {
+      reopening.current = false
+      setPending(false)
+    }
+  }
 
   return (
     <article
@@ -66,11 +91,13 @@ export function OpportunityCard({ opportunity, onArchive }: OpportunityCardProps
           )}
           <button
             type="button"
-            disabled={archived}
+            disabled={pending}
+            aria-busy={pending}
+            aria-describedby={failed ? errorId : undefined}
             aria-haspopup={archived ? undefined : 'dialog'}
             aria-label={t(archived ? 'opportunities.reopenAction' : 'opportunities.archiveAction', { title: opportunity.title })}
-            title={t(archived ? 'opportunities.reopen' : 'opportunities.archive')}
-            onClick={archived ? undefined : () => onArchive(opportunity)}
+            title={pending ? t('opportunities.reopening') : t(archived ? 'opportunities.reopen' : 'opportunities.archive')}
+            onClick={archived ? reopen : () => onArchive(opportunity)}
             className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-nexo-border/50 text-nexo-muted transition-colors enabled:hover:border-nexo-accent/50 enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-nexo-accent disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
           >
             <svg
@@ -88,6 +115,12 @@ export function OpportunityCard({ opportunity, onArchive }: OpportunityCardProps
           </button>
         </div>
       </div>
+
+      {failed && (
+        <p id={errorId} role="alert" className="mt-3 text-sm text-nexo-error">
+          {t('opportunities.errors.reopenFailed')}
+        </p>
+      )}
 
       {opportunity.archivedAt !== null && (
         <>

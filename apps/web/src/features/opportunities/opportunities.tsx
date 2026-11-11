@@ -48,6 +48,11 @@ export function Opportunities() {
     setAttempt((current) => current + 1)
   }
 
+  function reopened() {
+    setStatus('loading')
+    setAttempt((current) => current + 1)
+  }
+
   function handleTabKey(event: KeyboardEvent<HTMLButtonElement>, current: Tab) {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
       return
@@ -201,6 +206,7 @@ export function Opportunities() {
                   key={opportunity.id}
                   opportunity={opportunity}
                   onArchive={setArchiveTarget}
+                  onReopened={reopened}
                 />
               ))}
             </div>

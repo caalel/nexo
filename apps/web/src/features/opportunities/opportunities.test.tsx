@@ -394,6 +394,83 @@ it.each(['server', 'network'] as const)('preserves the reason after a %s archive
   expect(await screen.findByText(i18n.t('opportunities.emptyOpen'))).toBeDefined()
 })
 
+it('reopens an opportunity, refreshes through GET and preserves the selected tab', async () => {
+  let complete!: (response: Response) => void
+  let completeList!: (response: Response) => void
+  const reopened = { ...archived, archivedAt: null, archiveReason: null }
+  fetch.mockResolvedValueOnce(Response.json([archived]))
+    .mockReturnValueOnce(new Promise<Response>((resolve) => { complete = resolve }))
+    .mockReturnValueOnce(new Promise<Response>((resolve) => { completeList = resolve }))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await screen.findByText(i18n.t('opportunities.emptyOpen'))
+  await user.click(screen.getByRole('tab', { name: i18n.t('opportunities.archived') }))
+  const button = screen.getByRole<HTMLButtonElement>('button', { name: i18n.t('opportunities.reopenAction', { title: archived.title }) })
+
+  act(() => {
+    fireEvent.click(button)
+    fireEvent.click(button)
+  })
+
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(String(fetch.mock.calls[1][0])).toBe(new URL(`/opportunities/${archived.id}/reopen`, import.meta.env.VITE_API_URL).href)
+  expect(fetch.mock.calls[1][1]).toMatchObject({ method: 'PATCH', credentials: 'include' })
+  expect(button.disabled).toBe(true)
+
+  await act(async () => complete(Response.json(reopened)))
+
+  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(fetch.mock.calls[2][1]).toMatchObject({ method: 'GET', credentials: 'include' })
+  expect(screen.getByRole('heading', { name: archived.title })).toBeDefined()
+
+  await act(async () => completeList(Response.json([reopened])))
+
+  expect(screen.getByRole('tab', { name: i18n.t('opportunities.archived') }).getAttribute('aria-selected')).toBe('true')
+  expect(screen.getByText(i18n.t('opportunities.emptyArchived'))).toBeDefined()
+
+  await user.click(screen.getByRole('tab', { name: i18n.t('opportunities.open') }))
+
+  const card = screen.getByRole('article', { name: archived.title })
+  expect(within(card).getByRole('button', { name: i18n.t('opportunities.archiveAction', { title: archived.title }) })).toBeDefined()
+  expect(card.querySelector('time')?.dateTime).toBe(archived.createdAt)
+  expect(within(card).queryByRole('button', { name: i18n.t('opportunities.showReason') })).toBeNull()
+})
+
+it.each(['server', 'network'] as const)('keeps the archived opportunity after a %s reopening failure and allows retry', async (failure) => {
+  fetch.mockResolvedValueOnce(Response.json([archived]))
+  if (failure === 'server') {
+    fetch.mockResolvedValueOnce(Response.json({ message: 'Internal details' }, { status: 409 }))
+  } else {
+    fetch.mockRejectedValueOnce(new Error('Internal details'))
+  }
+  fetch.mockResolvedValueOnce(Response.json({ ...archived, archivedAt: null, archiveReason: null }))
+    .mockResolvedValueOnce(Response.json([]))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await screen.findByText(i18n.t('opportunities.emptyOpen'))
+  await user.click(screen.getByRole('tab', { name: i18n.t('opportunities.archived') }))
+  const button = screen.getByRole<HTMLButtonElement>('button', { name: i18n.t('opportunities.reopenAction', { title: archived.title }) })
+
+  await user.click(button)
+
+  const card = screen.getByRole('article', { name: archived.title })
+  expect(within(card).getByRole('alert').textContent).toBe(i18n.t('opportunities.errors.reopenFailed'))
+  expect(within(card).getByRole('alert').textContent).not.toContain('Internal details')
+  expect(button.disabled).toBe(false)
+  expect(fetch).toHaveBeenCalledTimes(2)
+
+  await act(async () => { await i18n.changeLanguage('en') })
+
+  expect(within(card).getByRole('alert').textContent).toBe(i18n.t('opportunities.errors.reopenFailed'))
+
+  await user.click(button)
+
+  expect(await screen.findByText(i18n.t('opportunities.emptyArchived'))).toBeDefined()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByRole('tab', { name: i18n.t('opportunities.archived') }).getAttribute('aria-selected')).toBe('true')
+  expect(fetch).toHaveBeenCalledTimes(4)
+})
+
 it('shows archive dates and read-only expandable reasons', async () => {
   const withReason = { ...archived, id: 'with-reason', title: 'With reason', archiveReason: 'Full reason\nSecond line' }
   fetch.mockResolvedValueOnce(Response.json([archived, withReason]))

@@ -39,6 +39,7 @@
     "showReason": "Ver motivo",
     "hideReason": "Ocultar motivo",
     "reopen": "Reabrir oportunidade",
+    "reopening": "Reabrindo...",
     "reopenAction": "Reabrir {{title}}",
     "emptyOpen": "Nenhuma oportunidade aberta",
     "emptyArchived": "Nenhuma oportunidade arquivada",
@@ -67,7 +68,8 @@
       "urlLong": "Use no máximo 2.048 caracteres no link.",
       "loadFailed": "Não foi possível carregar as oportunidades. Tente novamente.",
       "createFailed": "Não foi possível salvar a oportunidade. Confira os campos e tente novamente.",
-      "archiveFailed": "Não foi possível arquivar a oportunidade. Tente novamente."
+      "archiveFailed": "Não foi possível arquivar a oportunidade. Tente novamente.",
+      "reopenFailed": "Não foi possível reabrir a oportunidade. Tente novamente."
     }
   },
   "navigation": {

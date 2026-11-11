@@ -39,6 +39,7 @@
     "showReason": "View reason",
     "hideReason": "Hide reason",
     "reopen": "Reopen opportunity",
+    "reopening": "Reopening...",
     "reopenAction": "Reopen {{title}}",
     "emptyOpen": "No open opportunities",
     "emptyArchived": "No archived opportunities",
@@ -67,7 +68,8 @@
       "urlLong": "Use no more than 2,048 characters in the link.",
       "loadFailed": "Couldn't load opportunities. Please try again.",
       "createFailed": "Couldn't save the opportunity. Check the fields and try again.",
-      "archiveFailed": "Couldn't archive the opportunity. Please try again."
+      "archiveFailed": "Couldn't archive the opportunity. Please try again.",
+      "reopenFailed": "Couldn't reopen the opportunity. Please try again."
     }
   },
   "navigation": {

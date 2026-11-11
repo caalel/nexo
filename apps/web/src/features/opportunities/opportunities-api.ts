@@ -58,3 +58,16 @@ export async function archiveOpportunity(id: string, archiveReason: string | nul
 
   return response.json()
 }
+
+export async function reopenOpportunity(id: string): Promise<Opportunity> {
+  const response = await fetch(new URL(`/opportunities/${encodeURIComponent(id)}/reopen`, import.meta.env.VITE_API_URL), {
+    method: 'PATCH',
+    credentials: 'include',
+  })
+
+  if (!response.ok) {
+    throw new Error('Could not reopen opportunity')
+  }
+
+  return response.json()
+}
