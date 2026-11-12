@@ -20,6 +20,7 @@ model User {
   sessions      Session[]
   accounts      Account[]
   opportunities Opportunity[]
+  applications  Application[]
 
   @@unique([email])
   @@map("user")
@@ -87,4 +88,56 @@ model Opportunity {
 
   @@index([userId, createdAt, id])
   @@map("opportunity")
+}
+
+enum ApplicationStatus {
+  AWAITING_RESPONSE
+  IN_PROGRESS
+  OFFER_RECEIVED
+  REJECTED
+  WITHDRAWN
+  HIRED
+  NO_RESPONSE
+}
+
+model Application {
+  id            String                     @id
+  userId        String
+  user          User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  company       String?
+  url           String?
+  appliedAt     DateTime                   @db.Date
+  status        ApplicationStatus          @default(AWAITING_RESPONSE)
+  createdAt     DateTime                   @default(now())
+  updatedAt     DateTime                   @updatedAt
+  statusHistory ApplicationStatusHistory[]
+  notes         ApplicationNote[]
+
+  @@index([userId, createdAt, id])
+  @@map("application")
+}
+
+model ApplicationStatusHistory {
+  id            String            @id
+  applicationId String
+  application   Application       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  fromStatus    ApplicationStatus
+  toStatus      ApplicationStatus
+  createdAt     DateTime          @default(now())
+
+  @@index([applicationId, createdAt, id])
+  @@map("application_status_history")
+}
+
+model ApplicationNote {
+  id            String      @id
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  content       String
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([applicationId, createdAt, id])
+  @@map("application_note")
 }

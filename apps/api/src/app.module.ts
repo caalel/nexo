@@ -7,11 +7,13 @@ import { PrismaService } from './prisma/prisma.service.js';
 import { createAuth } from './auth/auth.js';
 import { MeController } from './auth/me.controller.js';
 import { OpportunitiesModule } from './opportunities/opportunities.module.js';
+import { ApplicationsModule } from './applications/applications.module.js';
 
 @Module({
   imports: [
     PrismaModule,
     OpportunitiesModule,
+    ApplicationsModule,
     AuthModule.forRootAsync({
       imports: [PrismaModule],
       inject: [PrismaService],

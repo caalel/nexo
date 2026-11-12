@@ -1,0 +1,209 @@
+import { randomUUID } from 'node:crypto';
+import { loadEnvFile } from 'node:process';
+import { fileURLToPath } from 'node:url';
+import { NestFactory } from '@nestjs/core';
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { vi } from 'vitest';
+import { AppModule } from '../src/app.module.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+
+describe('Applications (PostgreSQL)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let owner: { id: string; cookie: string };
+  const userIds: string[] = [];
+  const appliedAt = '2020-02-29';
+  const timeZone = 'America/Sao_Paulo';
+
+  async function register() {
+    const response = await request(app.getHttpServer())
+      .post('/api/auth/sign-up/email')
+      .set('Origin', 'http://localhost:5173')
+      .send({ name: 'Applications Test', email: `${randomUUID()}@example.com`, password: 'Test-password-123!' });
+
+    expect(response.status).toBe(200);
+    userIds.push(response.body.user.id);
+    const cookies = response.headers['set-cookie'] as unknown as string[];
+    return {
+      id: response.body.user.id as string,
+      cookie: cookies.map((cookie) => cookie.split(';')[0]).join('; '),
+    };
+  }
+
+  async function expectBadRequest(input: object) {
+    const { body } = await request(app.getHttpServer())
+      .post('/applications')
+      .set('Cookie', owner.cookie)
+      .send(input)
+      .expect(400);
+
+    expect(body).toMatchObject({
+      statusCode: 400,
+      error: 'Bad Request',
+      message: expect.any(String),
+    });
+  }
+
+  beforeAll(async () => {
+    loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url)));
+    const { getTestDatabaseConfiguration } = await import(new URL('../scripts/test-database.mjs', import.meta.url).href);
+    process.env.DATABASE_URL = getTestDatabaseConfiguration(process.env).databaseUrl;
+    app = await NestFactory.create(AppModule, { bodyParser: false, logger: false, abortOnError: false });
+    await app.init();
+    prisma = app.get(PrismaService);
+    owner = await register();
+  });
+
+  afterAll(async () => {
+    try {
+      if (userIds.length) {
+        await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+      }
+    } finally {
+      await app?.close();
+    }
+  });
+
+  it('requires authentication', async () => {
+    await request(app.getHttpServer()).post('/applications').send({ title: 'Role', appliedAt, timeZone }).expect(401);
+  });
+
+  it('creates an application for the session owner without initial activity', async () => {
+    const { body } = await request(app.getHttpServer())
+      .post('/applications')
+      .set('Cookie', owner.cookie)
+      .send({ title: '  Developer  ', company: '  Nexo  ', url: '  https://example.com/job  ', appliedAt, timeZone })
+      .expect(201);
+
+    expect(body).toEqual({
+      id: expect.any(String),
+      title: 'Developer',
+      company: 'Nexo',
+      url: 'https://example.com/job',
+      appliedAt,
+      status: 'AWAITING_RESPONSE',
+      createdAt: expect.any(String),
+      updatedAt: expect.any(String),
+    });
+    const stored = await prisma.application.findUniqueOrThrow({ where: { id: body.id } });
+    expect(stored.userId).toBe(owner.id);
+    expect(stored).not.toHaveProperty('timeZone');
+    expect(stored.appliedAt.toISOString()).toBe('2020-02-29T00:00:00.000Z');
+    expect(await prisma.applicationStatusHistory.count({ where: { applicationId: body.id } })).toBe(0);
+    expect(await prisma.applicationNote.count({ where: { applicationId: body.id } })).toBe(0);
+  });
+
+  it('accepts maximum trimmed lengths and normalizes optional blanks', async () => {
+    const title = 't'.repeat(200);
+    const company = 'c'.repeat(200);
+    const prefix = 'https://example.com/';
+    const url = prefix + 'a'.repeat(2048 - prefix.length);
+
+    const complete = await request(app.getHttpServer())
+      .post('/applications').set('Cookie', owner.cookie)
+      .send({ title: `  ${title}  `, company: `  ${company}  `, url: `  ${url}  `, appliedAt, timeZone })
+      .expect(201);
+    expect(complete.body).toMatchObject({ title, company, url });
+
+    for (const value of [undefined, null, '', ' \t ']) {
+      const { body } = await request(app.getHttpServer())
+        .post('/applications').set('Cookie', owner.cookie)
+        .send({ title: 'Role', company: value, url: value, appliedAt, timeZone })
+        .expect(201);
+      expect(body).toMatchObject({ company: null, url: null });
+    }
+  });
+
+  it('rejects malformed bodies and invalid titles', async () => {
+    await expectBadRequest({});
+    await expectBadRequest([]);
+
+    const invalidTitles = [undefined, null, '', ' \t ', 't'.repeat(201), 12, true, [], {}];
+    for (const title of invalidTitles) {
+      await expectBadRequest({ title, appliedAt, timeZone });
+    }
+  });
+
+  it('rejects invalid companies and URLs', async () => {
+    const invalidCompanies = ['c'.repeat(201), 12, true, [], {}];
+    for (const company of invalidCompanies) {
+      await expectBadRequest({ title: 'Role', company, appliedAt, timeZone });
+    }
+
+    // A scheme without // is not an absolute URL for this endpoint.
+    const invalidUrls = [
+      12, true, [], {},
+      '/jobs', '//example.com', 'https:example.com',
+      'ftp://example.com', 'https://',
+      `https://example.com/${'a'.repeat(2048)}`,
+    ];
+    for (const url of invalidUrls) {
+      await expectBadRequest({ title: 'Role', url, appliedAt, timeZone });
+    }
+  });
+
+  it('rejects missing, malformed, nonexistent and future application dates', async () => {
+    // Include calendar-shaped but nonexistent dates such as February 30.
+    const invalidDates = [
+      undefined, null, '', 123, 'not-a-date', '2020-2-29',
+      '0000-01-01', '2020-02-30', '2021-02-29',
+      '2020-13-01', '2020-00-01', '2020-01-00', '2999-01-01',
+    ];
+    for (const date of invalidDates) {
+      await expectBadRequest({ title: 'Role', appliedAt: date, timeZone });
+    }
+  });
+
+  it('rejects unknown and server-managed fields', async () => {
+    const forbiddenFields = ['extra', 'id', 'userId', 'status', 'createdAt', 'updatedAt'];
+    for (const field of forbiddenFields) {
+      await expectBadRequest({ title: 'Role', appliedAt, timeZone, [field]: 'client' });
+    }
+  });
+
+  it('requires a valid IANA time zone', async () => {
+    for (const invalidTimeZone of [undefined, null, '', ' ', 'Mars/Olympus_Mons', 123, {}, []]) {
+      await expectBadRequest({ title: 'Role', appliedAt, timeZone: invalidTimeZone });
+    }
+  });
+
+  it('uses the supplied time zone to accept today and reject tomorrow near midnight', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2020-01-01T00:30:00.000Z'));
+
+    try {
+      // At this instant it is December 31 in Los Angeles and January 1 in Tokyo.
+      const losAngelesToday = await request(app.getHttpServer())
+        .post('/applications')
+        .set('Cookie', owner.cookie)
+        .send({ title: 'Role', appliedAt: '2019-12-31', timeZone: 'America/Los_Angeles' })
+        .expect(201);
+      expect(losAngelesToday.body.appliedAt).toBe('2019-12-31');
+
+      await expectBadRequest({ title: 'Role', appliedAt: '2020-01-01', timeZone: 'America/Los_Angeles' });
+
+      const tokyoToday = await request(app.getHttpServer())
+        .post('/applications')
+        .set('Cookie', owner.cookie)
+        .send({ title: 'Role', appliedAt: '2020-01-01', timeZone: 'Asia/Tokyo' })
+        .expect(201);
+      expect(tokyoToday.body.appliedAt).toBe('2020-01-01');
+
+      await expectBadRequest({ title: 'Role', appliedAt: '2020-01-02', timeZone: 'Asia/Tokyo' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('enforces different history statuses in PostgreSQL', async () => {
+    const application = await prisma.application.create({
+      data: { id: randomUUID(), userId: owner.id, title: 'Role', appliedAt: new Date('2020-02-29T00:00:00.000Z'), status: 'AWAITING_RESPONSE' },
+    });
+
+    await expect(prisma.applicationStatusHistory.create({
+      data: { id: randomUUID(), applicationId: application.id, fromStatus: 'AWAITING_RESPONSE', toStatus: 'AWAITING_RESPONSE' },
+    })).rejects.toThrow();
+    expect(await prisma.applicationStatusHistory.count({ where: { applicationId: application.id } })).toBe(0);
+  });
+});

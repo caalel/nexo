@@ -1,9 +1,5 @@
 import { BadRequestException, type PipeTransform } from '@nestjs/common';
-import {
-  parseOpportunityCompany,
-  parseOpportunityTitle,
-  parseOpportunityUrl,
-} from './create-opportunity.pipe.js';
+import { parseCompany, parseTitle, parseUrl } from '../common/job-fields.js';
 
 export interface UpdateOpportunityInput {
   title?: string;
@@ -24,13 +20,13 @@ export class UpdateOpportunityPipe implements PipeTransform<unknown, UpdateOppor
 
     const input: UpdateOpportunityInput = {};
     if (Object.hasOwn(body, 'title')) {
-      input.title = parseOpportunityTitle(body.title);
+      input.title = parseTitle(body.title);
     }
     if (Object.hasOwn(body, 'company')) {
-      input.company = parseOpportunityCompany(body.company);
+      input.company = parseCompany(body.company);
     }
     if (Object.hasOwn(body, 'url')) {
-      input.url = parseOpportunityUrl(body.url);
+      input.url = parseUrl(body.url);
     }
 
     return input;
