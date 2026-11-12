@@ -1,7 +1,8 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { ApplicationsService } from './applications.service.js';
 import { CreateApplicationPipe, type CreateApplicationInput } from './create-application.pipe.js';
+import { UpdateApplicationPipe, type UpdateApplicationInput } from './update-application.pipe.js';
 
 @Controller('applications')
 export class ApplicationsController {
@@ -27,5 +28,20 @@ export class ApplicationsController {
   @Get(':id')
   findOne(@Session() session: UserSession, @Param('id') id: string) {
     return this.applications.findOne(session.user.id, id);
+  }
+
+  @Patch(':id')
+  update(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body(new UpdateApplicationPipe()) input: UpdateApplicationInput,
+  ) {
+    return this.applications.update(session.user.id, id, input);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  remove(@Session() session: UserSession, @Param('id') id: string) {
+    return this.applications.remove(session.user.id, id);
   }
 }

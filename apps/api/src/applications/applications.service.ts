@@ -3,6 +3,7 @@ import { generateId } from 'better-auth';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateApplicationInput } from './create-application.pipe.js';
+import type { UpdateApplicationInput } from './update-application.pipe.js';
 
 const applicationSelect = {
   id: true,
@@ -58,5 +59,28 @@ export class ApplicationsService {
     }
 
     return toResponse(application);
+  }
+
+  async update(userId: string, id: string, input: UpdateApplicationInput) {
+    const [application] = await this.prisma.application.updateManyAndReturn({
+      where: { id, userId },
+      data: input,
+      select: applicationSelect,
+    });
+    if (!application) {
+      throw new NotFoundException('Application not found');
+    }
+
+    return toResponse(application);
+  }
+
+  async remove(userId: string, id: string) {
+    const { count } = await this.prisma.application.deleteMany({
+      where: { id, userId },
+    });
+
+    if (count === 0) {
+      throw new NotFoundException('Application not found');
+    }
   }
 }

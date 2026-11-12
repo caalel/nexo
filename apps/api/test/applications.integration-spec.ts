@@ -45,6 +45,22 @@ describe('Applications (PostgreSQL)', () => {
     });
   }
 
+  async function createStoredApplication(userId: string = owner.id, date = '2020-01-01') {
+    return prisma.application.create({
+      data: { id: randomUUID(), userId, title: 'Original role', company: 'Original company', url: 'https://example.com/original', appliedAt: new Date(`${date}T00:00:00.000Z`) },
+    });
+  }
+
+  async function expectInvalidEdit(id: string, input: object) {
+    const { body } = await request(app.getHttpServer())
+      .patch(`/applications/${id}`)
+      .set('Cookie', owner.cookie)
+      .send(input)
+      .expect(400);
+
+    expect(body).toMatchObject({ statusCode: 400, error: 'Bad Request', message: expect.any(String) });
+  }
+
   beforeAll(async () => {
     loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url)));
     const { getTestDatabaseConfiguration } = await import(new URL('../scripts/test-database.mjs', import.meta.url).href);
@@ -328,5 +344,212 @@ describe('Applications (PostgreSQL)', () => {
         statusCode: 404,
       });
     }
+  });
+
+  it.each(['patch', 'delete'] as const)('requires authentication for %s /applications/:id', async (method) => {
+    await request(app.getHttpServer())[method](`/applications/${randomUUID()}`)
+      .send({ title: 'Updated role' })
+      .expect(401);
+  });
+
+  it('updates one field without changing omitted fields', async () => {
+    const original = await createStoredApplication();
+
+    const { body } = await request(app.getHttpServer())
+      .patch(`/applications/${original.id}`)
+      .set('Cookie', owner.cookie)
+      .send({ title: '  Updated role  ' })
+      .expect(200);
+
+    expect(body).toEqual({
+      id: original.id,
+      title: 'Updated role',
+      company: original.company,
+      url: original.url,
+      appliedAt: '2020-01-01',
+      status: original.status,
+      createdAt: original.createdAt.toISOString(),
+      updatedAt: expect.any(String),
+    });
+    expect((await prisma.application.findUniqueOrThrow({ where: { id: original.id } })).userId).toBe(owner.id);
+  });
+
+  it('trims company and URL when each is updated alone', async () => {
+    const original = await createStoredApplication();
+
+    const company = await request(app.getHttpServer())
+      .patch(`/applications/${original.id}`)
+      .set('Cookie', owner.cookie)
+      .send({ company: '  New company  ' })
+      .expect(200);
+    expect(company.body).toMatchObject({
+      title: original.title,
+      company: 'New company',
+      url: original.url,
+      appliedAt: '2020-01-01',
+    });
+
+    const url = await request(app.getHttpServer())
+      .patch(`/applications/${original.id}`)
+      .set('Cookie', owner.cookie)
+      .send({ url: '  https://example.com/new  ' })
+      .expect(200);
+    expect(url.body).toMatchObject({
+      title: original.title,
+      company: 'New company',
+      url: 'https://example.com/new',
+      appliedAt: '2020-01-01',
+    });
+  });
+
+  it('updates multiple fields and normalizes optional blanks to null', async () => {
+    const original = await createStoredApplication();
+
+    const { body } = await request(app.getHttpServer())
+      .patch(`/applications/${original.id}`)
+      .set('Cookie', owner.cookie)
+      .send({ title: '  New title  ', company: ' \t ', url: null, appliedAt: '2020-02-29', timeZone })
+      .expect(200);
+
+    expect(body).toMatchObject({
+      id: original.id,
+      title: 'New title',
+      company: null,
+      url: null,
+      appliedAt: '2020-02-29',
+      status: original.status,
+      createdAt: original.createdAt.toISOString(),
+    });
+    expect(body).not.toHaveProperty('userId');
+    expect(body).not.toHaveProperty('timeZone');
+    const stored = await prisma.application.findUniqueOrThrow({ where: { id: original.id } });
+    expect(stored.appliedAt.toISOString()).toBe('2020-02-29T00:00:00.000Z');
+
+    const cleared = await request(app.getHttpServer())
+      .patch(`/applications/${original.id}`)
+      .set('Cookie', owner.cookie)
+      .send({ company: null, url: ' \t ' })
+      .expect(200);
+    expect(cleared.body).toMatchObject({ company: null, url: null, title: 'New title' });
+  });
+
+  it('rejects empty edits and server-managed fields without changing the application', async () => {
+    const original = await createStoredApplication();
+
+    for (const input of [{}, [], { timeZone }, { title: 'Updated', timeZone }]) {
+      await expectInvalidEdit(original.id, input);
+    }
+    for (const field of ['id', 'userId', 'status', 'createdAt', 'updatedAt', 'extra']) {
+      await expectInvalidEdit(original.id, { [field]: 'client' });
+    }
+
+    expect(await prisma.application.findUniqueOrThrow({ where: { id: original.id } })).toEqual(original);
+  });
+
+  it('rejects invalid title, company and URL edits', async () => {
+    const original = await createStoredApplication();
+
+    for (const title of [null, '', ' \t ', 'x'.repeat(201), 12, true, [], {}]) {
+      await expectInvalidEdit(original.id, { title });
+    }
+    for (const company of ['x'.repeat(201), 12, true, [], {}]) {
+      await expectInvalidEdit(original.id, { company });
+    }
+    for (const url of [12, true, [], {}, '/job', 'ftp://example.com', `https://example.com/${'x'.repeat(2048)}`]) {
+      await expectInvalidEdit(original.id, { url });
+    }
+
+    expect(await prisma.application.findUniqueOrThrow({ where: { id: original.id } })).toEqual(original);
+  });
+
+  it('rejects invalid applied dates and missing or invalid time zones', async () => {
+    const original = await createStoredApplication();
+
+    for (const date of [null, '', '2020-02-30', '2999-01-01']) {
+      await expectInvalidEdit(original.id, { appliedAt: date, timeZone });
+    }
+    for (const zone of [undefined, null, '', 'Mars/Olympus_Mons', 123]) {
+      await expectInvalidEdit(original.id, { appliedAt: '2020-02-29', timeZone: zone });
+    }
+
+    expect(await prisma.application.findUniqueOrThrow({ where: { id: original.id } })).toEqual(original);
+  });
+
+  it('checks a changed date against today in the supplied time zone near midnight', async () => {
+    const original = await createStoredApplication(owner.id, '2019-12-30');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2020-01-01T00:30:00.000Z'));
+
+    try {
+      await request(app.getHttpServer())
+        .patch(`/applications/${original.id}`)
+        .set('Cookie', owner.cookie)
+        .send({ appliedAt: '2019-12-31', timeZone: 'America/Los_Angeles' })
+        .expect(200);
+
+      await request(app.getHttpServer())
+        .patch(`/applications/${original.id}`)
+        .set('Cookie', owner.cookie)
+        .send({ appliedAt: '2020-01-01', timeZone: 'America/Los_Angeles' })
+        .expect(400);
+
+      const tokyo = await request(app.getHttpServer())
+        .patch(`/applications/${original.id}`)
+        .set('Cookie', owner.cookie)
+        .send({ appliedAt: '2020-01-01', timeZone: 'Asia/Tokyo' })
+        .expect(200);
+      expect(tokyo.body.appliedAt).toBe('2020-01-01');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('returns the same 404 for missing and another user edits without modifying records', async () => {
+    const otherUser = await register();
+    const foreign = await createStoredApplication(otherUser.id);
+
+    for (const id of [randomUUID(), foreign.id]) {
+      await request(app.getHttpServer())
+        .patch(`/applications/${id}`)
+        .set('Cookie', owner.cookie)
+        .send({ title: 'Unauthorized' })
+        .expect(404);
+    }
+
+    expect(await prisma.application.findUniqueOrThrow({ where: { id: foreign.id } })).toEqual(foreign);
+  });
+
+  it('deletes an owner application and cascades its history and notes', async () => {
+    const original = await createStoredApplication();
+    await prisma.applicationStatusHistory.create({
+      data: { id: randomUUID(), applicationId: original.id, fromStatus: 'AWAITING_RESPONSE', toStatus: 'IN_PROGRESS' },
+    });
+    await prisma.applicationNote.create({
+      data: { id: randomUUID(), applicationId: original.id, content: 'Interview' },
+    });
+
+    const response = await request(app.getHttpServer())
+      .delete(`/applications/${original.id}`)
+      .set('Cookie', owner.cookie)
+      .expect(204);
+
+    expect(response.text).toBe('');
+    expect(await prisma.application.findUnique({ where: { id: original.id } })).toBeNull();
+    expect(await prisma.applicationStatusHistory.count({ where: { applicationId: original.id } })).toBe(0);
+    expect(await prisma.applicationNote.count({ where: { applicationId: original.id } })).toBe(0);
+  });
+
+  it('returns 404 for missing and other-user deletes without affecting their applications', async () => {
+    const otherUser = await register();
+    const foreign = await createStoredApplication(otherUser.id);
+
+    for (const id of [randomUUID(), foreign.id]) {
+      await request(app.getHttpServer())
+        .delete(`/applications/${id}`)
+        .set('Cookie', owner.cookie)
+        .expect(404);
+    }
+
+    expect(await prisma.application.findUniqueOrThrow({ where: { id: foreign.id } })).toEqual(foreign);
   });
 });
