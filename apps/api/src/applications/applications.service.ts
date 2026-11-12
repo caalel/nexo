@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { generateId } from 'better-auth';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -15,6 +15,15 @@ const applicationSelect = {
   updatedAt: true,
 } satisfies Prisma.ApplicationSelect;
 
+type SelectedApplication = Prisma.ApplicationGetPayload<{ select: typeof applicationSelect }>;
+
+function toResponse(application: SelectedApplication) {
+  return {
+    ...application,
+    appliedAt: application.appliedAt.toISOString().slice(0, 10),
+  };
+}
+
 @Injectable()
 export class ApplicationsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -25,9 +34,29 @@ export class ApplicationsService {
       select: applicationSelect,
     });
 
-    return {
-      ...application,
-      appliedAt: application.appliedAt.toISOString().slice(0, 10),
-    };
+    return toResponse(application);
+  }
+
+  async findAll(userId: string) {
+    const applications = await this.prisma.application.findMany({
+      where: { userId },
+      orderBy: [{ appliedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+      select: applicationSelect,
+    });
+
+    return applications.map(toResponse);
+  }
+
+  async findOne(userId: string, id: string) {
+    const application = await this.prisma.application.findFirst({
+      where: { id, userId },
+      select: applicationSelect,
+    });
+
+    if (!application) {
+      throw new NotFoundException('Application not found');
+    }
+
+    return toResponse(application);
   }
 }

@@ -206,4 +206,127 @@ describe('Applications (PostgreSQL)', () => {
     })).rejects.toThrow();
     expect(await prisma.applicationStatusHistory.count({ where: { applicationId: application.id } })).toBe(0);
   });
+
+  it.each(['/applications', `/applications/${randomUUID()}`])('requires authentication for GET %s', async (path) => {
+    await request(app.getHttpServer()).get(path).expect(401);
+  });
+
+  it('returns an empty list when the user has no applications', async () => {
+    const otherUser = await register();
+
+    const { body } = await request(app.getHttpServer())
+      .get('/applications')
+      .set('Cookie', otherUser.cookie)
+      .expect(200);
+
+    expect(body).toEqual([]);
+  });
+
+  it('lists only the owner applications by applied date, creation time and ID descending', async () => {
+    const listOwner = await register();
+    const otherUser = await register();
+    const suffix = randomUUID();
+    expect(await prisma.application.count({ where: { userId: listOwner.id } })).toBe(0);
+
+    await Promise.all([
+      { id: `older-${suffix}`, appliedAt: '2020-01-01', createdAt: '2024-01-05T00:00:00.000Z' },
+      { id: `newest-${suffix}`, appliedAt: '2020-03-01', createdAt: '2023-01-01T00:00:00.000Z' },
+      { id: `middle-a-${suffix}`, appliedAt: '2020-02-29', createdAt: '2024-01-02T00:00:00.000Z' },
+      { id: `middle-z-${suffix}`, appliedAt: '2020-02-29', createdAt: '2024-01-02T00:00:00.000Z' },
+      { id: `middle-earlier-${suffix}`, appliedAt: '2020-02-29', createdAt: '2024-01-01T00:00:00.000Z' },
+    ].map(({ id, appliedAt: date, createdAt }) => prisma.application.create({
+      data: {
+        id,
+        userId: listOwner.id,
+        title: id,
+        appliedAt: new Date(`${date}T00:00:00.000Z`),
+        createdAt: new Date(createdAt),
+      },
+    })));
+    const foreign = await prisma.application.create({
+      data: { id: randomUUID(), userId: otherUser.id, title: 'Private', appliedAt: new Date('2020-04-01T00:00:00.000Z') },
+    });
+
+    const { body } = await request(app.getHttpServer())
+      .get('/applications')
+      .set('Cookie', listOwner.cookie)
+      .expect(200);
+
+    const listedIds = body.map((application: { id: string }) => application.id);
+    expect(listedIds).toEqual([
+      `newest-${suffix}`,
+      `middle-z-${suffix}`,
+      `middle-a-${suffix}`,
+      `middle-earlier-${suffix}`,
+      `older-${suffix}`,
+    ]);
+    expect(listedIds).not.toContain(foreign.id);
+    expect(body.find((application: { id: string }) => application.id === `middle-a-${suffix}`)).toMatchObject({
+      appliedAt: '2020-02-29',
+      status: 'AWAITING_RESPONSE',
+    });
+    expect(body.every((application: object) => !Object.hasOwn(application, 'userId'))).toBe(true);
+
+    const otherList = await request(app.getHttpServer())
+      .get('/applications')
+      .set('Cookie', otherUser.cookie)
+      .expect(200);
+    expect(otherList.body.map((application: { id: string }) => application.id)).toEqual([foreign.id]);
+  });
+
+  it('rejects query parameters on the list endpoint', async () => {
+    await request(app.getHttpServer())
+      .get('/applications?userId=another-user')
+      .set('Cookie', owner.cookie)
+      .expect(400);
+  });
+
+  it('returns one owner application by ID with a calendar date and no userId', async () => {
+    const application = await prisma.application.create({
+      data: {
+        id: randomUUID(),
+        userId: owner.id,
+        title: 'Private role',
+        company: 'Example',
+        url: 'https://example.com/job',
+        appliedAt: new Date('2020-02-29T00:00:00.000Z'),
+      },
+    });
+
+    const { body } = await request(app.getHttpServer())
+      .get(`/applications/${application.id}`)
+      .set('Cookie', owner.cookie)
+      .expect(200);
+
+    expect(body).toEqual({
+      id: application.id,
+      title: application.title,
+      company: application.company,
+      url: application.url,
+      appliedAt: '2020-02-29',
+      status: application.status,
+      createdAt: application.createdAt.toISOString(),
+      updatedAt: application.updatedAt.toISOString(),
+    });
+  });
+
+  it('returns the same 404 for missing and another user applications', async () => {
+    const otherUser = await register();
+    const foreign = await prisma.application.create({
+      data: { id: randomUUID(), userId: otherUser.id, title: 'Private', appliedAt: new Date('2020-01-01T00:00:00.000Z') },
+    });
+
+    for (const id of [randomUUID(), foreign.id]) {
+      const { body } = await request(app.getHttpServer())
+        .get(`/applications/${id}`)
+        .set('Cookie', owner.cookie)
+        .expect(404);
+
+      expect(body).toEqual({
+        message: 'Application not found',
+        error: 'Not Found',
+        statusCode: 404,
+      });
+    }
+  });
 });
