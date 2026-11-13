@@ -1,7 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { generateId } from 'better-auth';
-import type { Prisma } from '../generated/prisma/client.js';
+import type { ApplicationStatus, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { formatCalendarDate } from './application-date.js';
+import type { ChangeApplicationStatusInput } from './change-application-status.pipe.js';
 import type { CreateApplicationInput } from './create-application.pipe.js';
 import type { UpdateApplicationInput } from './update-application.pipe.js';
 
@@ -28,6 +30,21 @@ function toResponse(application: SelectedApplication) {
 @Injectable()
 export class ApplicationsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private async lockApplication(tx: Prisma.TransactionClient, userId: string, id: string): Promise<ApplicationStatus> {
+    // Both status changes and date edits lock the same row before checking related history.
+    const rows = await tx.$queryRaw<Array<{ status: ApplicationStatus }>>`
+      SELECT "status" FROM "application"
+      WHERE "id" = ${id} AND "userId" = ${userId}
+      FOR UPDATE
+    `;
+
+    if (!rows[0]) {
+      throw new NotFoundException('Application not found');
+    }
+
+    return rows[0].status;
+  }
 
   async create(userId: string, input: CreateApplicationInput) {
     const application = await this.prisma.application.create({
@@ -62,14 +79,64 @@ export class ApplicationsService {
   }
 
   async update(userId: string, id: string, input: UpdateApplicationInput) {
-    const [application] = await this.prisma.application.updateManyAndReturn({
-      where: { id, userId },
-      data: input,
-      select: applicationSelect,
-    });
+    const { dateFormatter, ...data } = input;
+    const appliedAt = data.appliedAt;
+    let application: SelectedApplication | undefined;
+
+    if (appliedAt && dateFormatter) {
+      application = await this.prisma.$transaction(async (tx) => {
+        await this.lockApplication(tx, userId, id);
+
+        const firstChange = await tx.applicationStatusHistory.findFirst({
+          where: { applicationId: id },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: { createdAt: true },
+        });
+        if (firstChange && appliedAt.toISOString().slice(0, 10) > formatCalendarDate(firstChange.createdAt, dateFormatter)) {
+          throw new BadRequestException('appliedAt cannot be after the first status change');
+        }
+
+        return tx.application.update({ where: { id }, data, select: applicationSelect });
+      });
+    } else {
+      [application] = await this.prisma.application.updateManyAndReturn({
+        where: { id, userId },
+        data,
+        select: applicationSelect,
+      });
+    }
+
     if (!application) {
       throw new NotFoundException('Application not found');
     }
+
+    return toResponse(application);
+  }
+
+  async changeStatus(userId: string, id: string, input: ChangeApplicationStatusInput) {
+    const application = await this.prisma.$transaction(async (tx) => {
+      const fromStatus = await this.lockApplication(tx, userId, id);
+      if (fromStatus === input.status) {
+        throw new BadRequestException('Application already has this status');
+      }
+
+      const updated = await tx.application.update({
+        where: { id },
+        data: { status: input.status },
+        select: applicationSelect,
+      });
+      await tx.applicationStatusHistory.create({
+        data: {
+          id: generateId(),
+          applicationId: id,
+          fromStatus,
+          toStatus: input.status,
+          createdAt: new Date(),
+        },
+      });
+
+      return updated;
+    });
 
     return toResponse(application);
   }

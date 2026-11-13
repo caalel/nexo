@@ -7,6 +7,7 @@ export interface UpdateApplicationInput {
   company?: string | null;
   url?: string | null;
   appliedAt?: Date;
+  dateFormatter?: Intl.DateTimeFormat;
 }
 
 export class UpdateApplicationPipe implements PipeTransform<unknown, UpdateApplicationInput> {
@@ -41,6 +42,7 @@ export class UpdateApplicationPipe implements PipeTransform<unknown, UpdateAppli
     if (Object.hasOwn(body, 'appliedAt')) {
       const dateFormatter = parseTimeZone(body.timeZone);
       input.appliedAt = parseAppliedAt(body.appliedAt, dateFormatter);
+      input.dateFormatter = dateFormatter;
     }
 
     return input;
