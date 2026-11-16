@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { ApplicationsService } from './applications.service.js';
 import { ChangeApplicationStatusPipe, type ChangeApplicationStatusInput } from './change-application-status.pipe.js';
@@ -47,6 +47,12 @@ export class ApplicationsController {
     @Body(new ChangeApplicationStatusPipe()) input: ChangeApplicationStatusInput,
   ) {
     return this.applications.changeStatus(session.user.id, id, input);
+  }
+
+  @Post(':id/status/undo')
+  @HttpCode(HttpStatus.OK)
+  undoStatus(@Session() session: UserSession, @Param('id') id: string) {
+    return this.applications.undoStatus(session.user.id, id);
   }
 
   @Delete(':id')

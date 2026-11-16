@@ -218,7 +218,8 @@ describe('Applications (PostgreSQL)', () => {
     });
 
     await expect(prisma.applicationStatusHistory.create({
-      data: { id: randomUUID(), applicationId: application.id, fromStatus: 'AWAITING_RESPONSE', toStatus: 'AWAITING_RESPONSE' },
+      data: { id: randomUUID(), applicationId: application.id, sequence: 1,
+        fromStatus: 'AWAITING_RESPONSE', toStatus: 'AWAITING_RESPONSE' },
     })).rejects.toThrow();
     expect(await prisma.applicationStatusHistory.count({ where: { applicationId: application.id } })).toBe(0);
   });
@@ -624,6 +625,8 @@ describe('Applications (PostgreSQL)', () => {
     const second = history.find((event) => event.fromStatus === first?.toStatus);
     expect(first).toBeDefined();
     expect(second).toBeDefined();
+    expect(first?.sequence).toBe(1);
+    expect(second?.sequence).toBe(2);
     expect(second?.toStatus).toBe((await prisma.application.findUniqueOrThrow({ where: { id: original.id } })).status);
   });
 
@@ -649,15 +652,242 @@ describe('Applications (PostgreSQL)', () => {
     }
   });
 
+  it('numbers status changes from one and reuses the last position after undo', async () => {
+    const original = await createStoredApplication();
+
+    for (const status of ['IN_PROGRESS', 'OFFER_RECEIVED'] as const) {
+      await request(app.getHttpServer())
+        .patch(`/applications/${original.id}/status`)
+        .set('Cookie', owner.cookie)
+        .send({ status })
+        .expect(200);
+    }
+
+    const beforeUndo = await prisma.applicationStatusHistory.findMany({
+      where: { applicationId: original.id }, orderBy: { sequence: 'asc' },
+    });
+    expect(beforeUndo.map((change) => change.sequence)).toEqual([1, 2]);
+
+    const undone = await request(app.getHttpServer())
+      .post(`/applications/${original.id}/status/undo`)
+      .set('Cookie', owner.cookie)
+      .expect(200);
+    expect(undone.body).toMatchObject({ id: original.id, status: 'IN_PROGRESS', appliedAt: '2020-01-01' });
+    expect(undone.body).not.toHaveProperty('userId');
+    expect(await prisma.applicationStatusHistory.findMany({ where: { applicationId: original.id } }))
+      .toMatchObject([{ id: beforeUndo[0].id, sequence: 1 }]);
+
+    await request(app.getHttpServer())
+      .patch(`/applications/${original.id}/status`)
+      .set('Cookie', owner.cookie)
+      .send({ status: 'REJECTED' })
+      .expect(200);
+
+    const afterNewChange = await prisma.applicationStatusHistory.findMany({
+      where: { applicationId: original.id }, orderBy: { sequence: 'asc' },
+    });
+    expect(afterNewChange.map((change) => [change.sequence, change.fromStatus, change.toStatus]))
+      .toEqual([[1, 'AWAITING_RESPONSE', 'IN_PROGRESS'], [2, 'IN_PROGRESS', 'REJECTED']]);
+  });
+
+  it('rejects duplicate sequence positions for one application in PostgreSQL', async () => {
+    const original = await createStoredApplication();
+    await request(app.getHttpServer())
+      .patch(`/applications/${original.id}/status`)
+      .set('Cookie', owner.cookie)
+      .send({ status: 'IN_PROGRESS' })
+      .expect(200);
+
+    await expect(prisma.applicationStatusHistory.create({
+      data: { id: randomUUID(), applicationId: original.id, sequence: 1,
+        fromStatus: 'IN_PROGRESS', toStatus: 'OFFER_RECEIVED' },
+    })).rejects.toThrow();
+
+    expect(await prisma.applicationStatusHistory.count({ where: { applicationId: original.id } })).toBe(1);
+  });
+
+  it('undoes successive changes until the initial status and keeps the application', async () => {
+    const original = await createStoredApplication();
+
+    for (const status of ['IN_PROGRESS', 'HIRED', 'AWAITING_RESPONSE'] as const) {
+      await request(app.getHttpServer())
+        .patch(`/applications/${original.id}/status`)
+        .set('Cookie', owner.cookie)
+        .send({ status })
+        .expect(200);
+    }
+
+    for (const [index, status] of ['HIRED', 'IN_PROGRESS', 'AWAITING_RESPONSE'].entries()) {
+      const { body } = await request(app.getHttpServer())
+        .post(`/applications/${original.id}/status/undo`)
+        .set('Cookie', owner.cookie)
+        .expect(200);
+      expect(body.status).toBe(status);
+      expect(await prisma.applicationStatusHistory.count({ where: { applicationId: original.id } })).toBe(2 - index);
+    }
+
+    expect((await prisma.application.findUniqueOrThrow({ where: { id: original.id } })).status)
+      .toBe('AWAITING_RESPONSE');
+    await request(app.getHttpServer())
+      .post(`/applications/${original.id}/status/undo`)
+      .set('Cookie', owner.cookie)
+      .expect(400);
+  });
+
+  it('requires authentication and returns 404 for missing or foreign undo targets', async () => {
+    const otherUser = await register();
+    const foreign = await createStoredApplication(otherUser.id);
+    await request(app.getHttpServer())
+      .patch(`/applications/${foreign.id}/status`)
+      .set('Cookie', otherUser.cookie)
+      .send({ status: 'IN_PROGRESS' })
+      .expect(200);
+    const foreignBeforeUndo = await prisma.application.findUniqueOrThrow({ where: { id: foreign.id } });
+    const historyBeforeUndo = await prisma.applicationStatusHistory.findMany({
+      where: { applicationId: foreign.id },
+    });
+
+    await request(app.getHttpServer())
+      .post(`/applications/${foreign.id}/status/undo`)
+      .expect(401);
+    for (const id of [randomUUID(), foreign.id]) {
+      await request(app.getHttpServer())
+        .post(`/applications/${id}/status/undo`)
+        .set('Cookie', owner.cookie)
+        .expect(404);
+    }
+
+    expect(await prisma.application.findUniqueOrThrow({ where: { id: foreign.id } })).toEqual(foreignBeforeUndo);
+    expect(await prisma.applicationStatusHistory.findMany({ where: { applicationId: foreign.id } }))
+      .toEqual(historyBeforeUndo);
+  });
+
+  it('uses sequence for undo when status changes share a timestamp', async () => {
+    const original = await createStoredApplication();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2020-01-02T12:00:00.000Z'));
+
+    try {
+      for (const status of ['IN_PROGRESS', 'OFFER_RECEIVED'] as const) {
+        await request(app.getHttpServer())
+          .patch(`/applications/${original.id}/status`)
+          .set('Cookie', owner.cookie)
+          .send({ status })
+          .expect(200);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+
+    const history = await prisma.applicationStatusHistory.findMany({
+      where: { applicationId: original.id }, orderBy: { sequence: 'asc' },
+    });
+    expect(history.map((change) => change.createdAt.toISOString()))
+      .toEqual(['2020-01-02T12:00:00.000Z', '2020-01-02T12:00:00.000Z']);
+    expect(history.map((change) => change.sequence)).toEqual([1, 2]);
+
+    const { body } = await request(app.getHttpServer())
+      .post(`/applications/${original.id}/status/undo`)
+      .set('Cookie', owner.cookie)
+      .expect(200);
+    expect(body.status).toBe('IN_PROGRESS');
+    expect(await prisma.applicationStatusHistory.findMany({ where: { applicationId: original.id } }))
+      .toMatchObject([{ id: history[0].id, sequence: 1 }]);
+  });
+
+  it('serializes concurrent undo and status change on the same application', async () => {
+    const original = await createStoredApplication();
+    await request(app.getHttpServer())
+      .patch(`/applications/${original.id}/status`)
+      .set('Cookie', owner.cookie)
+      .send({ status: 'IN_PROGRESS' })
+      .expect(200);
+
+    const [undoResponse, changeResponse] = await Promise.all([
+      request(app.getHttpServer())
+        .post(`/applications/${original.id}/status/undo`)
+        .set('Cookie', owner.cookie),
+      request(app.getHttpServer())
+        .patch(`/applications/${original.id}/status`)
+        .set('Cookie', owner.cookie)
+        .send({ status: 'HIRED' }),
+    ]);
+
+    expect(undoResponse.status).toBe(200);
+    expect(changeResponse.status).toBe(200);
+    const stored = await prisma.application.findUniqueOrThrow({ where: { id: original.id } });
+    const history = await prisma.applicationStatusHistory.findMany({ where: { applicationId: original.id } });
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({ sequence: 1, fromStatus: 'AWAITING_RESPONSE' });
+    expect(stored.status).toBe(history[0].toStatus);
+  });
+
+  it('serializes concurrent undo requests in LIFO order', async () => {
+    const original = await createStoredApplication();
+    for (const status of ['IN_PROGRESS', 'OFFER_RECEIVED'] as const) {
+      await request(app.getHttpServer())
+        .patch(`/applications/${original.id}/status`)
+        .set('Cookie', owner.cookie)
+        .send({ status })
+        .expect(200);
+    }
+
+    const responses = await Promise.all(Array.from({ length: 2 }, () => request(app.getHttpServer())
+      .post(`/applications/${original.id}/status/undo`)
+      .set('Cookie', owner.cookie)));
+
+    expect(responses.map((response) => response.status)).toEqual([200, 200]);
+    expect(responses.map((response) => response.body.status).sort())
+      .toEqual(['AWAITING_RESPONSE', 'IN_PROGRESS']);
+    expect(await prisma.applicationStatusHistory.count({ where: { applicationId: original.id } })).toBe(0);
+    expect((await prisma.application.findUniqueOrThrow({ where: { id: original.id } })).status)
+      .toBe('AWAITING_RESPONSE');
+  });
+
+  it('rolls back undo when deleting the history record fails', async () => {
+    const original = await createStoredApplication();
+    await request(app.getHttpServer())
+      .patch(`/applications/${original.id}/status`)
+      .set('Cookie', owner.cookie)
+      .send({ status: 'IN_PROGRESS' })
+      .expect(200);
+    const lastChange = await prisma.applicationStatusHistory.findFirstOrThrow({
+      where: { applicationId: original.id },
+    });
+    const guardTable = `undo_guard_${randomUUID().replaceAll('-', '')}`;
+    await prisma.$executeRawUnsafe(
+      `CREATE TABLE "${guardTable}" ("historyId" TEXT NOT NULL REFERENCES "application_status_history"("id") ON DELETE RESTRICT)`,
+    );
+
+    try {
+      await prisma.$executeRawUnsafe(
+        `INSERT INTO "${guardTable}" ("historyId") VALUES ($1)`, lastChange.id,
+      );
+
+      await request(app.getHttpServer())
+        .post(`/applications/${original.id}/status/undo`)
+        .set('Cookie', owner.cookie)
+        .expect(500);
+
+      expect((await prisma.application.findUniqueOrThrow({ where: { id: original.id } })).status)
+        .toBe('IN_PROGRESS');
+      expect(await prisma.applicationStatusHistory.findUniqueOrThrow({ where: { id: lastChange.id } }))
+        .toEqual(lastChange);
+    } finally {
+      await prisma.$executeRawUnsafe(`DROP TABLE "${guardTable}"`);
+    }
+  });
+
   it('compares an edited date with the earliest status event in the supplied time zone', async () => {
     const original = await createStoredApplication(owner.id, '2019-12-01');
+    // Reversed timestamps make sequence, rather than createdAt, determine the first transition.
     await prisma.applicationStatusHistory.create({
-      data: { id: randomUUID(), applicationId: original.id, fromStatus: 'AWAITING_RESPONSE',
+      data: { id: randomUUID(), applicationId: original.id, sequence: 1, fromStatus: 'AWAITING_RESPONSE',
         toStatus: 'IN_PROGRESS', createdAt: new Date('2020-01-01T00:30:00.000Z') },
     });
     await prisma.applicationStatusHistory.create({
-      data: { id: randomUUID(), applicationId: original.id, fromStatus: 'IN_PROGRESS',
-        toStatus: 'OFFER_RECEIVED', createdAt: new Date('2020-01-03T00:00:00.000Z') },
+      data: { id: randomUUID(), applicationId: original.id, sequence: 2, fromStatus: 'IN_PROGRESS',
+        toStatus: 'OFFER_RECEIVED', createdAt: new Date('2019-12-30T00:00:00.000Z') },
     });
 
     await request(app.getHttpServer())
@@ -679,7 +909,8 @@ describe('Applications (PostgreSQL)', () => {
   it('deletes an owner application and cascades its history and notes', async () => {
     const original = await createStoredApplication();
     await prisma.applicationStatusHistory.create({
-      data: { id: randomUUID(), applicationId: original.id, fromStatus: 'AWAITING_RESPONSE', toStatus: 'IN_PROGRESS' },
+      data: { id: randomUUID(), applicationId: original.id, sequence: 1,
+        fromStatus: 'AWAITING_RESPONSE', toStatus: 'IN_PROGRESS' },
     });
     await prisma.applicationNote.create({
       data: { id: randomUUID(), applicationId: original.id, content: 'Interview' },

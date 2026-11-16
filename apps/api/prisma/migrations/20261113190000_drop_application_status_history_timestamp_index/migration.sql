@@ -1,0 +1,1 @@
+DROP INDEX "application_status_history_applicationId_createdAt_id_idx";

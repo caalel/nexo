@@ -89,7 +89,7 @@ export class ApplicationsService {
 
         const firstChange = await tx.applicationStatusHistory.findFirst({
           where: { applicationId: id },
-          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          orderBy: { sequence: 'asc' },
           select: { createdAt: true },
         });
         if (firstChange && appliedAt.toISOString().slice(0, 10) > formatCalendarDate(firstChange.createdAt, dateFormatter)) {
@@ -120,6 +120,12 @@ export class ApplicationsService {
         throw new BadRequestException('Application already has this status');
       }
 
+      const lastChange = await tx.applicationStatusHistory.findFirst({
+        where: { applicationId: id },
+        orderBy: { sequence: 'desc' },
+        select: { sequence: true },
+      });
+
       const updated = await tx.application.update({
         where: { id },
         data: { status: input.status },
@@ -129,11 +135,38 @@ export class ApplicationsService {
         data: {
           id: generateId(),
           applicationId: id,
+          sequence: (lastChange?.sequence ?? 0) + 1,
           fromStatus,
           toStatus: input.status,
           createdAt: new Date(),
         },
       });
+
+      return updated;
+    });
+
+    return toResponse(application);
+  }
+
+  async undoStatus(userId: string, id: string) {
+    const application = await this.prisma.$transaction(async (tx) => {
+      await this.lockApplication(tx, userId, id);
+
+      const lastChange = await tx.applicationStatusHistory.findFirst({
+        where: { applicationId: id },
+        orderBy: { sequence: 'desc' },
+        select: { id: true, fromStatus: true },
+      });
+      if (!lastChange) {
+        throw new BadRequestException('No status change to undo');
+      }
+
+      const updated = await tx.application.update({
+        where: { id },
+        data: { status: lastChange.fromStatus },
+        select: applicationSelect,
+      });
+      await tx.applicationStatusHistory.delete({ where: { id: lastChange.id } });
 
       return updated;
     });

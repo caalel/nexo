@@ -122,11 +122,12 @@ model ApplicationStatusHistory {
   id            String            @id
   applicationId String
   application   Application       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  sequence      Int
   fromStatus    ApplicationStatus
   toStatus      ApplicationStatus
   createdAt     DateTime          @default(now())
 
-  @@index([applicationId, createdAt, id])
+  @@unique([applicationId, sequence])
   @@map("application_status_history")
 }
 
