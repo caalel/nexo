@@ -3,6 +3,7 @@ import { generateId } from 'better-auth';
 import type { ApplicationStatus, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { formatCalendarDate } from './application-date.js';
+import type { ApplicationNoteInput } from './application-note.pipe.js';
 import type { ChangeApplicationStatusInput } from './change-application-status.pipe.js';
 import type { CreateApplicationInput } from './create-application.pipe.js';
 import type { UpdateApplicationInput } from './update-application.pipe.js';
@@ -17,6 +18,14 @@ const applicationSelect = {
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.ApplicationSelect;
+
+const noteSelect = {
+  id: true,
+  applicationId: true,
+  content: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.ApplicationNoteSelect;
 
 type SelectedApplication = Prisma.ApplicationGetPayload<{ select: typeof applicationSelect }>;
 
@@ -181,6 +190,49 @@ export class ApplicationsService {
 
     if (count === 0) {
       throw new NotFoundException('Application not found');
+    }
+  }
+
+  async createNote(userId: string, applicationId: string, input: ApplicationNoteInput) {
+    await this.findOne(userId, applicationId);
+
+    return this.prisma.applicationNote.create({
+      data: { id: generateId(), applicationId, content: input.content },
+      select: noteSelect,
+    });
+  }
+
+  async findNotes(userId: string, applicationId: string) {
+    await this.findOne(userId, applicationId);
+
+    return this.prisma.applicationNote.findMany({
+      where: { applicationId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: noteSelect,
+    });
+  }
+
+  async updateNote(userId: string, applicationId: string, noteId: string, input: ApplicationNoteInput) {
+    const [note] = await this.prisma.applicationNote.updateManyAndReturn({
+      where: { id: noteId, applicationId, application: { userId } },
+      data: { content: input.content },
+      select: noteSelect,
+    });
+
+    if (!note) {
+      throw new NotFoundException('Application note not found');
+    }
+
+    return note;
+  }
+
+  async removeNote(userId: string, applicationId: string, noteId: string) {
+    const { count } = await this.prisma.applicationNote.deleteMany({
+      where: { id: noteId, applicationId, application: { userId } },
+    });
+
+    if (count === 0) {
+      throw new NotFoundException('Application note not found');
     }
   }
 }

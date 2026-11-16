@@ -1,0 +1,179 @@
+import { randomUUID } from 'node:crypto';
+import { loadEnvFile } from 'node:process';
+import { fileURLToPath } from 'node:url';
+import { NestFactory } from '@nestjs/core';
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { AppModule } from '../src/app.module.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+
+describe('Application notes (PostgreSQL)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let owner: { id: string; cookie: string };
+  const userIds: string[] = [];
+
+  async function register() {
+    const response = await request(app.getHttpServer())
+      .post('/api/auth/sign-up/email')
+      .set('Origin', 'http://localhost:5173')
+      .send({ name: 'Notes Test', email: `${randomUUID()}@example.com`, password: 'Test-password-123!' });
+
+    expect(response.status).toBe(200);
+    userIds.push(response.body.user.id);
+    const cookies = response.headers['set-cookie'] as unknown as string[];
+    return {
+      id: response.body.user.id as string,
+      cookie: cookies.map((cookie) => cookie.split(';')[0]).join('; '),
+    };
+  }
+
+  async function createApplication(userId = owner.id) {
+    return prisma.application.create({
+      data: { id: randomUUID(), userId, title: 'Role', appliedAt: new Date('2020-01-01T00:00:00.000Z') },
+    });
+  }
+
+  beforeAll(async () => {
+    loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url)));
+    const { getTestDatabaseConfiguration } = await import(new URL('../scripts/test-database.mjs', import.meta.url).href);
+    process.env.DATABASE_URL = getTestDatabaseConfiguration(process.env).databaseUrl;
+    app = await NestFactory.create(AppModule, { bodyParser: false, logger: false, abortOnError: false });
+    await app.init();
+    prisma = app.get(PrismaService);
+    owner = await register();
+  });
+
+  afterAll(async () => {
+    try {
+      if (userIds.length) {
+        await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+      }
+    } finally {
+      await app?.close();
+    }
+  });
+
+  it('creates a trimmed note with server timestamps and a public response', async () => {
+    const application = await createApplication();
+
+    const { body } = await request(app.getHttpServer())
+      .post(`/applications/${application.id}/notes`)
+      .set('Cookie', owner.cookie)
+      .send({ content: '  Interview  ' })
+      .expect(201);
+
+    expect(body).toEqual({
+      id: expect.any(String),
+      applicationId: application.id,
+      content: 'Interview',
+      createdAt: expect.any(String),
+      updatedAt: expect.any(String),
+    });
+    const stored = await prisma.applicationNote.findUniqueOrThrow({ where: { id: body.id } });
+    expect(stored.content).toBe('Interview');
+    expect(body.createdAt).toBe(stored.createdAt.toISOString());
+    expect(body.updatedAt).toBe(stored.updatedAt.toISOString());
+  });
+
+  it('rejects invalid content and fields outside the note contract on create and edit', async () => {
+    const application = await createApplication();
+    const note = await prisma.applicationNote.create({
+      data: { id: randomUUID(), applicationId: application.id, content: 'Original' },
+    });
+
+    for (const input of [{}, { content: null }, { content: 1 }, { content: ' \t ' }, { content: 'Valid', createdAt: '2020-01-01' }]) {
+      await request(app.getHttpServer()).post(`/applications/${application.id}/notes`)
+        .set('Cookie', owner.cookie).send(input).expect(400);
+      await request(app.getHttpServer()).patch(`/applications/${application.id}/notes/${note.id}`)
+        .set('Cookie', owner.cookie).send(input).expect(400);
+    }
+
+    expect(await prisma.applicationNote.count({ where: { applicationId: application.id } })).toBe(1);
+    expect((await prisma.applicationNote.findUniqueOrThrow({ where: { id: note.id } })).content).toBe('Original');
+  });
+
+  it('lists notes by creation time and then id, including an empty list', async () => {
+    const application = await createApplication();
+    const url = `/applications/${application.id}/notes`;
+    expect((await request(app.getHttpServer()).get(url).set('Cookie', owner.cookie).expect(200)).body).toEqual([]);
+
+    const timestamp = new Date('2020-01-03T12:00:00.000Z');
+    const notes = await Promise.all([
+      prisma.applicationNote.create({ data: { id: 'b-' + randomUUID(), applicationId: application.id, content: 'B', createdAt: timestamp } }),
+      prisma.applicationNote.create({ data: { id: 'a-' + randomUUID(), applicationId: application.id, content: 'A', createdAt: timestamp } }),
+      prisma.applicationNote.create({ data: { id: randomUUID(), applicationId: application.id, content: 'Earlier', createdAt: new Date('2020-01-02T12:00:00.000Z') } }),
+    ]);
+
+    const { body } = await request(app.getHttpServer()).get(url).set('Cookie', owner.cookie).expect(200);
+    expect(body.map((note: { id: string }) => note.id)).toEqual([notes[2].id, notes[1].id, notes[0].id]);
+    expect(body[0]).toEqual({
+      id: notes[2].id, applicationId: application.id, content: 'Earlier',
+      createdAt: expect.any(String), updatedAt: expect.any(String),
+    });
+  });
+
+  it('edits and deletes one note without changing another', async () => {
+    const application = await createApplication();
+    const first = await prisma.applicationNote.create({ data: { id: randomUUID(), applicationId: application.id, content: 'First' } });
+    const second = await prisma.applicationNote.create({ data: { id: randomUUID(), applicationId: application.id, content: 'Second' } });
+
+    const { body } = await request(app.getHttpServer())
+      .patch(`/applications/${application.id}/notes/${first.id}`)
+      .set('Cookie', owner.cookie).send({ content: '  Revised  ' }).expect(200);
+    expect(body).toEqual({
+      id: first.id, applicationId: application.id, content: 'Revised',
+      createdAt: first.createdAt.toISOString(), updatedAt: expect.any(String),
+    });
+
+    const response = await request(app.getHttpServer())
+      .delete(`/applications/${application.id}/notes/${first.id}`)
+      .set('Cookie', owner.cookie).expect(204);
+    expect(response.text).toBe('');
+    expect(await prisma.applicationNote.findUnique({ where: { id: first.id } })).toBeNull();
+    expect((await prisma.applicationNote.findUniqueOrThrow({ where: { id: second.id } })).content).toBe('Second');
+  });
+
+  it('requires authentication for every note endpoint', async () => {
+    const application = await createApplication();
+    const url = `/applications/${application.id}/notes`;
+    await request(app.getHttpServer()).post(url).send({ content: 'Note' }).expect(401);
+    await request(app.getHttpServer()).get(url).expect(401);
+    await request(app.getHttpServer()).patch(`${url}/${randomUUID()}`).send({ content: 'Note' }).expect(401);
+    await request(app.getHttpServer()).delete(`${url}/${randomUUID()}`).expect(401);
+  });
+
+  it('hides missing and foreign applications and notes without changing another users data', async () => {
+    const other = await register();
+    const ownApplication = await createApplication();
+    const foreignApplication = await createApplication(other.id);
+    const foreignNote = await prisma.applicationNote.create({
+      data: { id: randomUUID(), applicationId: foreignApplication.id, content: 'Private' },
+    });
+    const ownNote = await prisma.applicationNote.create({
+      data: { id: randomUUID(), applicationId: ownApplication.id, content: 'Own' },
+    });
+    const otherOwnApplication = await createApplication();
+
+    for (const id of [randomUUID(), foreignApplication.id]) {
+      const url = `/applications/${id}/notes`;
+      await request(app.getHttpServer()).post(url).set('Cookie', owner.cookie).send({ content: 'New' }).expect(404);
+      await request(app.getHttpServer()).get(url).set('Cookie', owner.cookie).expect(404);
+      await request(app.getHttpServer()).patch(`${url}/${foreignNote.id}`).set('Cookie', owner.cookie).send({ content: 'Changed' }).expect(404);
+      await request(app.getHttpServer()).delete(`${url}/${foreignNote.id}`).set('Cookie', owner.cookie).expect(404);
+    }
+
+    const ownUrl = `/applications/${ownApplication.id}/notes`;
+    await request(app.getHttpServer()).patch(`${ownUrl}/${randomUUID()}`).set('Cookie', owner.cookie).send({ content: 'Changed' }).expect(404);
+    await request(app.getHttpServer()).delete(`${ownUrl}/${randomUUID()}`).set('Cookie', owner.cookie).expect(404);
+    await request(app.getHttpServer()).patch(`${ownUrl}/${foreignNote.id}`).set('Cookie', owner.cookie).send({ content: 'Changed' }).expect(404);
+    await request(app.getHttpServer()).delete(`${ownUrl}/${foreignNote.id}`).set('Cookie', owner.cookie).expect(404);
+    const otherOwnUrl = `/applications/${otherOwnApplication.id}/notes/${ownNote.id}`;
+    await request(app.getHttpServer()).patch(otherOwnUrl).set('Cookie', owner.cookie).send({ content: 'Changed' }).expect(404);
+    await request(app.getHttpServer()).delete(otherOwnUrl).set('Cookie', owner.cookie).expect(404);
+
+    expect((await prisma.applicationNote.findUniqueOrThrow({ where: { id: foreignNote.id } })).content).toBe('Private');
+    expect((await prisma.applicationNote.findUniqueOrThrow({ where: { id: ownNote.id } })).content).toBe('Own');
+    expect(await prisma.applicationNote.count({ where: { applicationId: foreignApplication.id } })).toBe(1);
+  });
+});

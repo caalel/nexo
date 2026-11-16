@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { ApplicationsService } from './applications.service.js';
+import { ApplicationNotePipe, type ApplicationNoteInput } from './application-note.pipe.js';
 import { ChangeApplicationStatusPipe, type ChangeApplicationStatusInput } from './change-application-status.pipe.js';
 import { CreateApplicationPipe, type CreateApplicationInput } from './create-application.pipe.js';
 import { UpdateApplicationPipe, type UpdateApplicationInput } from './update-application.pipe.js';
@@ -53,6 +54,36 @@ export class ApplicationsController {
   @HttpCode(HttpStatus.OK)
   undoStatus(@Session() session: UserSession, @Param('id') id: string) {
     return this.applications.undoStatus(session.user.id, id);
+  }
+
+  @Post(':id/notes')
+  createNote(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body(new ApplicationNotePipe()) input: ApplicationNoteInput,
+  ) {
+    return this.applications.createNote(session.user.id, id, input);
+  }
+
+  @Get(':id/notes')
+  findNotes(@Session() session: UserSession, @Param('id') id: string) {
+    return this.applications.findNotes(session.user.id, id);
+  }
+
+  @Patch(':id/notes/:noteId')
+  updateNote(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Param('noteId') noteId: string,
+    @Body(new ApplicationNotePipe()) input: ApplicationNoteInput,
+  ) {
+    return this.applications.updateNote(session.user.id, id, noteId, input);
+  }
+
+  @Delete(':id/notes/:noteId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  removeNote(@Session() session: UserSession, @Param('id') id: string, @Param('noteId') noteId: string) {
+    return this.applications.removeNote(session.user.id, id, noteId);
   }
 
   @Delete(':id')
