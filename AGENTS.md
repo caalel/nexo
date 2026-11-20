@@ -69,6 +69,7 @@
 - Run the smallest relevant tests during implementation; run required broader checks once after the final changes.
 - Repeat checks only when changes, failures, or unresolved concerns justify it.
 - Use the actual package scripts for tests, builds, linting, and type checking.
+- On this Windows Codex environment, API Vitest commands need execution outside the sandbox because its user cannot load the SWC native binding from the existing cache. Request that execution up front; if unavailable, report the tests as blocked rather than changing dependencies or test configuration.
 - Review the final files and diff against the request, not just successful test output.
 - Run `git diff --check` and inspect `git status --short` before handoff.
 - Report failed, skipped, or blocked validation accurately; do not fix unrelated issues silently.

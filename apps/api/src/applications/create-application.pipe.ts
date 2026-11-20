@@ -7,6 +7,7 @@ export interface CreateApplicationInput {
   company: string | null;
   url: string | null;
   appliedAt: Date;
+  timeZone: string;
 }
 
 export class CreateApplicationPipe implements PipeTransform<unknown, CreateApplicationInput> {
@@ -27,6 +28,7 @@ export class CreateApplicationPipe implements PipeTransform<unknown, CreateAppli
       company: parseCompany(body.company),
       url: parseUrl(body.url),
       appliedAt: parseAppliedAt(body.appliedAt, dateFormatter),
+      timeZone: body.timeZone as string,
     };
   }
 }

@@ -1,13 +1,11 @@
 import { BadRequestException, type PipeTransform } from '@nestjs/common';
 import { parseCompany, parseTitle, parseUrl } from '../common/job-fields.js';
-import { parseAppliedAt, parseTimeZone } from './application-date.js';
 
 export interface UpdateApplicationInput {
   title?: string;
   company?: string | null;
   url?: string | null;
-  appliedAt?: Date;
-  dateFormatter?: Intl.DateTimeFormat;
+  appliedAt?: string;
 }
 
 export class UpdateApplicationPipe implements PipeTransform<unknown, UpdateApplicationInput> {
@@ -17,16 +15,12 @@ export class UpdateApplicationPipe implements PipeTransform<unknown, UpdateAppli
     }
 
     const body = value as Record<string, unknown>;
-    if (Object.keys(body).some((key) => !['title', 'company', 'url', 'appliedAt', 'timeZone'].includes(key))) {
-      throw new BadRequestException('Only title, company, url, appliedAt and timeZone are accepted');
+    if (Object.keys(body).some((key) => !['title', 'company', 'url', 'appliedAt'].includes(key))) {
+      throw new BadRequestException('Only title, company, url and appliedAt are accepted');
     }
 
     if (!['title', 'company', 'url', 'appliedAt'].some((key) => Object.hasOwn(body, key))) {
       throw new BadRequestException('At least one editable field is required');
-    }
-
-    if (Object.hasOwn(body, 'timeZone') && !Object.hasOwn(body, 'appliedAt')) {
-      throw new BadRequestException('timeZone requires appliedAt');
     }
 
     const input: UpdateApplicationInput = {};
@@ -40,9 +34,11 @@ export class UpdateApplicationPipe implements PipeTransform<unknown, UpdateAppli
       input.url = parseUrl(body.url);
     }
     if (Object.hasOwn(body, 'appliedAt')) {
-      const dateFormatter = parseTimeZone(body.timeZone);
-      input.appliedAt = parseAppliedAt(body.appliedAt, dateFormatter);
-      input.dateFormatter = dateFormatter;
+      if (typeof body.appliedAt !== 'string') {
+        throw new BadRequestException('appliedAt must be a valid YYYY-MM-DD date that is not in the future');
+      }
+
+      input.appliedAt = body.appliedAt;
     }
 
     return input;

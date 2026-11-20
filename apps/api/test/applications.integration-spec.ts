@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { loadEnvFile } from 'node:process';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { vi } from 'vitest';
+import { ApplicationsService } from '../src/applications/applications.service.js';
 import { AppModule } from '../src/app.module.js';
+import { formatCalendarDate, parseTimeZone } from '../src/applications/application-date.js';
+import type { Prisma } from '../src/generated/prisma/client.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 describe('Applications (PostgreSQL)', () => {
@@ -45,9 +49,9 @@ describe('Applications (PostgreSQL)', () => {
     });
   }
 
-  async function createStoredApplication(userId: string = owner.id, date = '2020-01-01') {
+  async function createStoredApplication(userId: string = owner.id, date = '2020-01-01', zone = timeZone) {
     return prisma.application.create({
-      data: { id: randomUUID(), userId, title: 'Original role', company: 'Original company', url: 'https://example.com/original', appliedAt: new Date(`${date}T00:00:00.000Z`) },
+      data: { id: randomUUID(), userId, title: 'Original role', company: 'Original company', url: 'https://example.com/original', appliedAt: new Date(`${date}T00:00:00.000Z`), timeZone: zone },
     });
   }
 
@@ -59,6 +63,76 @@ describe('Applications (PostgreSQL)', () => {
       .expect(400);
 
     expect(body).toMatchObject({ statusCode: 400, error: 'Bad Request', message: expect.any(String) });
+  }
+
+  async function withWaitingRequest(
+    id: string,
+    prepare: (tx: Prisma.TransactionClient) => Promise<unknown>,
+    start: () => request.Test,
+  ) {
+    let httpRequest: request.Test | undefined;
+    let pending: Promise<request.Response> | undefined;
+    let barrier: Date | undefined;
+    let settled = false;
+
+    try {
+      await prisma.$transaction(async (tx) => {
+        const [{ pid }] = await tx.$queryRaw<Array<{ pid: number }>>`SELECT pg_backend_pid() AS pid`;
+        await tx.$queryRaw`SELECT id FROM application WHERE id = ${id} FOR UPDATE`;
+        await prepare(tx);
+        httpRequest = start().timeout({ deadline: 6000 });
+        pending = httpRequest.then((response) => {
+          settled = true;
+          return response;
+        }, (error: unknown) => {
+          settled = true;
+          throw error;
+        });
+        // Observe early rejections while the transaction is checking the lock.
+        void pending.catch(() => {});
+
+        const deadline = performance.now() + 4000;
+        let waiting = false;
+        while (!waiting && !settled && performance.now() < deadline) {
+          const [row] = await prisma.$queryRaw<Array<{ waiting: boolean }>>`
+            SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+              WHERE ${pid} = ANY(pg_blocking_pids(pid)) AND query LIKE '%FOR UPDATE%') AS waiting
+          `;
+          waiting = row.waiting;
+          if (!waiting) {
+            await delay(15);
+          }
+        }
+        if (settled) {
+          await pending;
+        }
+
+        expect(waiting).toBe(true);
+        expect(settled).toBe(false);
+        // Advance beyond the waiter's transaction start at database millisecond precision.
+        const [row] = await tx.$queryRaw<Array<{ barrier: Date }>>`
+          SELECT (clock_timestamp() AT TIME ZONE 'UTC')::timestamp(3) AS barrier
+        `;
+        barrier = row.barrier;
+        let clock = barrier;
+        const clockDeadline = performance.now() + 1000;
+        while (clock.getTime() <= barrier.getTime() && performance.now() < clockDeadline) {
+          await delay(15);
+          const [tick] = await tx.$queryRaw<Array<{ clock: Date }>>`
+            SELECT (clock_timestamp() AT TIME ZONE 'UTC')::timestamp(3) AS clock
+          `;
+          clock = tick.clock;
+        }
+        expect(clock.getTime()).toBeGreaterThan(barrier.getTime());
+      }, { timeout: 10000 });
+      return { response: await pending!, barrier: barrier! };
+    } finally {
+      // The transaction has finished; cancel unfinished HTTP work and preserve its original failure.
+      if (!settled) {
+        httpRequest?.abort();
+      }
+      await pending?.catch(() => {});
+    }
   }
 
   beforeAll(async () => {
@@ -98,13 +172,16 @@ describe('Applications (PostgreSQL)', () => {
       company: 'Nexo',
       url: 'https://example.com/job',
       appliedAt,
+      timeZone,
       status: 'AWAITING_RESPONSE',
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     });
     const stored = await prisma.application.findUniqueOrThrow({ where: { id: body.id } });
     expect(stored.userId).toBe(owner.id);
-    expect(stored).not.toHaveProperty('timeZone');
+    expect(stored.timeZone).toBe(timeZone);
+    expect(stored.lastEventSequence).toBe(0);
+    expect(stored.lastEventAt).toBeNull();
     expect(stored.appliedAt.toISOString()).toBe('2020-02-29T00:00:00.000Z');
     expect(await prisma.applicationStatusHistory.count({ where: { applicationId: body.id } })).toBe(0);
     expect(await prisma.applicationNote.count({ where: { applicationId: body.id } })).toBe(0);
@@ -179,7 +256,13 @@ describe('Applications (PostgreSQL)', () => {
   });
 
   it('requires a valid IANA time zone', async () => {
-    for (const invalidTimeZone of [undefined, null, '', ' ', 'Mars/Olympus_Mons', 123, {}, []]) {
+    for (const validTimeZone of ['America/Sao_Paulo', 'Asia/Tokyo', 'UTC', 'US/Eastern']) {
+      const response = await request(app.getHttpServer()).post('/applications')
+        .set('Cookie', owner.cookie).send({ title: 'Role', appliedAt, timeZone: validTimeZone }).expect(201);
+      expect(response.body.timeZone).toBe(validTimeZone);
+    }
+
+    for (const invalidTimeZone of [undefined, null, '', ' ', 'Mars/Olympus_Mons', '+03:00', '-05:00', '+0300', '+03', 123, {}, []]) {
       await expectBadRequest({ title: 'Role', appliedAt, timeZone: invalidTimeZone });
     }
   });
@@ -214,7 +297,7 @@ describe('Applications (PostgreSQL)', () => {
 
   it('enforces different history statuses in PostgreSQL', async () => {
     const application = await prisma.application.create({
-      data: { id: randomUUID(), userId: owner.id, title: 'Role', appliedAt: new Date('2020-02-29T00:00:00.000Z'), status: 'AWAITING_RESPONSE' },
+      data: { id: randomUUID(), userId: owner.id, title: 'Role', appliedAt: new Date('2020-02-29T00:00:00.000Z'), timeZone, status: 'AWAITING_RESPONSE' },
     });
 
     await expect(prisma.applicationStatusHistory.create({
@@ -257,11 +340,12 @@ describe('Applications (PostgreSQL)', () => {
         userId: listOwner.id,
         title: id,
         appliedAt: new Date(`${date}T00:00:00.000Z`),
+        timeZone,
         createdAt: new Date(createdAt),
       },
     })));
     const foreign = await prisma.application.create({
-      data: { id: randomUUID(), userId: otherUser.id, title: 'Private', appliedAt: new Date('2020-04-01T00:00:00.000Z') },
+      data: { id: randomUUID(), userId: otherUser.id, title: 'Private', appliedAt: new Date('2020-04-01T00:00:00.000Z'), timeZone },
     });
 
     const { body } = await request(app.getHttpServer())
@@ -307,6 +391,7 @@ describe('Applications (PostgreSQL)', () => {
         company: 'Example',
         url: 'https://example.com/job',
         appliedAt: new Date('2020-02-29T00:00:00.000Z'),
+        timeZone,
       },
     });
 
@@ -321,6 +406,7 @@ describe('Applications (PostgreSQL)', () => {
       company: application.company,
       url: application.url,
       appliedAt: '2020-02-29',
+      timeZone,
       status: application.status,
       createdAt: application.createdAt.toISOString(),
       updatedAt: application.updatedAt.toISOString(),
@@ -330,7 +416,7 @@ describe('Applications (PostgreSQL)', () => {
   it('returns the same 404 for missing and another user applications', async () => {
     const otherUser = await register();
     const foreign = await prisma.application.create({
-      data: { id: randomUUID(), userId: otherUser.id, title: 'Private', appliedAt: new Date('2020-01-01T00:00:00.000Z') },
+      data: { id: randomUUID(), userId: otherUser.id, title: 'Private', appliedAt: new Date('2020-01-01T00:00:00.000Z'), timeZone },
     });
 
     for (const id of [randomUUID(), foreign.id]) {
@@ -368,6 +454,7 @@ describe('Applications (PostgreSQL)', () => {
       company: original.company,
       url: original.url,
       appliedAt: '2020-01-01',
+      timeZone,
       status: original.status,
       createdAt: original.createdAt.toISOString(),
       updatedAt: expect.any(String),
@@ -409,7 +496,7 @@ describe('Applications (PostgreSQL)', () => {
     const { body } = await request(app.getHttpServer())
       .patch(`/applications/${original.id}`)
       .set('Cookie', owner.cookie)
-      .send({ title: '  New title  ', company: ' \t ', url: null, appliedAt: '2020-02-29', timeZone })
+      .send({ title: '  New title  ', company: ' \t ', url: null, appliedAt: '2020-02-29' })
       .expect(200);
 
     expect(body).toMatchObject({
@@ -422,7 +509,7 @@ describe('Applications (PostgreSQL)', () => {
       createdAt: original.createdAt.toISOString(),
     });
     expect(body).not.toHaveProperty('userId');
-    expect(body).not.toHaveProperty('timeZone');
+    expect(body.timeZone).toBe(timeZone);
     const stored = await prisma.application.findUniqueOrThrow({ where: { id: original.id } });
     expect(stored.appliedAt.toISOString()).toBe('2020-02-29T00:00:00.000Z');
 
@@ -463,21 +550,20 @@ describe('Applications (PostgreSQL)', () => {
     expect(await prisma.application.findUniqueOrThrow({ where: { id: original.id } })).toEqual(original);
   });
 
-  it('rejects invalid applied dates and missing or invalid time zones', async () => {
+  it('rejects invalid applied dates and client-supplied time zones', async () => {
     const original = await createStoredApplication();
 
     for (const date of [null, '', '2020-02-30', '2999-01-01']) {
-      await expectInvalidEdit(original.id, { appliedAt: date, timeZone });
+      await expectInvalidEdit(original.id, { appliedAt: date });
     }
-    for (const zone of [undefined, null, '', 'Mars/Olympus_Mons', 123]) {
-      await expectInvalidEdit(original.id, { appliedAt: '2020-02-29', timeZone: zone });
-    }
+    await expectInvalidEdit(original.id, { appliedAt: '2020-02-29', timeZone: 'UTC' });
 
     expect(await prisma.application.findUniqueOrThrow({ where: { id: original.id } })).toEqual(original);
   });
 
-  it('checks a changed date against today in the supplied time zone near midnight', async () => {
-    const original = await createStoredApplication(owner.id, '2019-12-30');
+  it('checks a changed date against today in the stored time zone near midnight', async () => {
+    const original = await createStoredApplication(owner.id, '2019-12-30', 'America/Los_Angeles');
+    const tokyoApplication = await createStoredApplication(owner.id, '2019-12-30', 'Asia/Tokyo');
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2020-01-01T00:30:00.000Z'));
 
@@ -485,19 +571,19 @@ describe('Applications (PostgreSQL)', () => {
       await request(app.getHttpServer())
         .patch(`/applications/${original.id}`)
         .set('Cookie', owner.cookie)
-        .send({ appliedAt: '2019-12-31', timeZone: 'America/Los_Angeles' })
+        .send({ appliedAt: '2019-12-31' })
         .expect(200);
 
       await request(app.getHttpServer())
         .patch(`/applications/${original.id}`)
         .set('Cookie', owner.cookie)
-        .send({ appliedAt: '2020-01-01', timeZone: 'America/Los_Angeles' })
+        .send({ appliedAt: '2020-01-01' })
         .expect(400);
 
       const tokyo = await request(app.getHttpServer())
-        .patch(`/applications/${original.id}`)
+        .patch(`/applications/${tokyoApplication.id}`)
         .set('Cookie', owner.cookie)
-        .send({ appliedAt: '2020-01-01', timeZone: 'Asia/Tokyo' })
+        .send({ appliedAt: '2020-01-01' })
         .expect(200);
       expect(tokyo.body.appliedAt).toBe('2020-01-01');
     } finally {
@@ -647,12 +733,15 @@ describe('Applications (PostgreSQL)', () => {
       expect((await prisma.application.findUniqueOrThrow({ where: { id: original.id } })).status)
         .toBe('AWAITING_RESPONSE');
       expect(await prisma.applicationStatusHistory.count({ where: { applicationId: original.id } })).toBe(0);
+      const stored = await prisma.application.findUniqueOrThrow({ where: { id: original.id } });
+      expect(stored.lastEventSequence).toBe(0);
+      expect(stored.lastEventAt).toBeNull();
     } finally {
       await prisma.$executeRawUnsafe(`ALTER TABLE "application_status_history" DROP CONSTRAINT "${constraint}"`);
     }
   });
 
-  it('numbers status changes from one and reuses the last position after undo', async () => {
+  it('never reuses a status sequence after undo', async () => {
     const original = await createStoredApplication();
 
     for (const status of ['IN_PROGRESS', 'OFFER_RECEIVED'] as const) {
@@ -687,7 +776,8 @@ describe('Applications (PostgreSQL)', () => {
       where: { applicationId: original.id }, orderBy: { sequence: 'asc' },
     });
     expect(afterNewChange.map((change) => [change.sequence, change.fromStatus, change.toStatus]))
-      .toEqual([[1, 'AWAITING_RESPONSE', 'IN_PROGRESS'], [2, 'IN_PROGRESS', 'REJECTED']]);
+      .toEqual([[1, 'AWAITING_RESPONSE', 'IN_PROGRESS'], [3, 'IN_PROGRESS', 'REJECTED']]);
+    expect((await prisma.application.findUniqueOrThrow({ where: { id: original.id } })).lastEventSequence).toBe(3);
   });
 
   it('rejects duplicate sequence positions for one application in PostgreSQL', async () => {
@@ -764,26 +854,25 @@ describe('Applications (PostgreSQL)', () => {
 
   it('uses sequence for undo when status changes share a timestamp', async () => {
     const original = await createStoredApplication();
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2020-01-02T12:00:00.000Z'));
-
-    try {
-      for (const status of ['IN_PROGRESS', 'OFFER_RECEIVED'] as const) {
-        await request(app.getHttpServer())
-          .patch(`/applications/${original.id}/status`)
-          .set('Cookie', owner.cookie)
-          .send({ status })
-          .expect(200);
-      }
-    } finally {
-      vi.useRealTimers();
-    }
+    const sharedTime = new Date('2020-01-02T12:00:00.000Z');
+    await prisma.applicationStatusHistory.create({
+      data: { id: randomUUID(), applicationId: original.id, sequence: 1, fromStatus: 'AWAITING_RESPONSE',
+        toStatus: 'IN_PROGRESS', createdAt: sharedTime },
+    });
+    await prisma.applicationStatusHistory.create({
+      data: { id: randomUUID(), applicationId: original.id, sequence: 2, fromStatus: 'IN_PROGRESS',
+        toStatus: 'OFFER_RECEIVED', createdAt: sharedTime },
+    });
+    await prisma.application.update({
+      where: { id: original.id },
+      data: { status: 'OFFER_RECEIVED', lastEventSequence: 2, lastEventAt: sharedTime },
+    });
 
     const history = await prisma.applicationStatusHistory.findMany({
       where: { applicationId: original.id }, orderBy: { sequence: 'asc' },
     });
     expect(history.map((change) => change.createdAt.toISOString()))
-      .toEqual(['2020-01-02T12:00:00.000Z', '2020-01-02T12:00:00.000Z']);
+      .toEqual([sharedTime.toISOString(), sharedTime.toISOString()]);
     expect(history.map((change) => change.sequence)).toEqual([1, 2]);
 
     const { body } = await request(app.getHttpServer())
@@ -818,7 +907,9 @@ describe('Applications (PostgreSQL)', () => {
     const stored = await prisma.application.findUniqueOrThrow({ where: { id: original.id } });
     const history = await prisma.applicationStatusHistory.findMany({ where: { applicationId: original.id } });
     expect(history).toHaveLength(1);
-    expect(history[0]).toMatchObject({ sequence: 1, fromStatus: 'AWAITING_RESPONSE' });
+    expect(history[0]).toMatchObject({ sequence: expect.any(Number), fromStatus: 'AWAITING_RESPONSE' });
+    expect([1, 2]).toContain(history[0].sequence);
+    expect(stored.lastEventSequence).toBe(2);
     expect(stored.status).toBe(history[0].toStatus);
   });
 
@@ -878,32 +969,36 @@ describe('Applications (PostgreSQL)', () => {
     }
   });
 
-  it('compares an edited date with the earliest status event in the supplied time zone', async () => {
-    const original = await createStoredApplication(owner.id, '2019-12-01');
-    // Reversed timestamps make sequence, rather than createdAt, determine the first transition.
+  it('compares an edited date with the earliest remaining event in the stored time zone', async () => {
+    const original = await createStoredApplication(owner.id, '2019-12-01', 'America/Los_Angeles');
+    const note = await prisma.applicationNote.create({
+      data: { id: randomUUID(), applicationId: original.id, sequence: 1,
+        content: 'Earlier note', createdAt: new Date('2019-12-28T12:00:00.000Z') },
+    });
     await prisma.applicationStatusHistory.create({
-      data: { id: randomUUID(), applicationId: original.id, sequence: 1, fromStatus: 'AWAITING_RESPONSE',
+      data: { id: randomUUID(), applicationId: original.id, sequence: 2, fromStatus: 'AWAITING_RESPONSE',
         toStatus: 'IN_PROGRESS', createdAt: new Date('2020-01-01T00:30:00.000Z') },
     });
     await prisma.applicationStatusHistory.create({
-      data: { id: randomUUID(), applicationId: original.id, sequence: 2, fromStatus: 'IN_PROGRESS',
-        toStatus: 'OFFER_RECEIVED', createdAt: new Date('2019-12-30T00:00:00.000Z') },
+      data: { id: randomUUID(), applicationId: original.id, sequence: 3, fromStatus: 'IN_PROGRESS',
+        toStatus: 'OFFER_RECEIVED', createdAt: new Date('2020-01-02T00:00:00.000Z') },
     });
 
     await request(app.getHttpServer())
       .patch(`/applications/${original.id}`)
       .set('Cookie', owner.cookie)
-      .send({ appliedAt: '2019-12-31', timeZone: 'America/Los_Angeles' })
+      .send({ appliedAt: '2019-12-28' })
       .expect(200);
-    await expectInvalidEdit(original.id, { appliedAt: '2020-01-01', timeZone: 'America/Los_Angeles' });
+    await expectInvalidEdit(original.id, { appliedAt: '2019-12-29' });
 
-    const equalInTokyo = await request(app.getHttpServer())
+    await prisma.applicationNote.delete({ where: { id: note.id } });
+    const equalToFirstStatus = await request(app.getHttpServer())
       .patch(`/applications/${original.id}`)
       .set('Cookie', owner.cookie)
-      .send({ appliedAt: '2020-01-01', timeZone: 'Asia/Tokyo' })
+      .send({ appliedAt: '2019-12-31' })
       .expect(200);
-    expect(equalInTokyo.body.appliedAt).toBe('2020-01-01');
-    await expectInvalidEdit(original.id, { appliedAt: '2020-01-02', timeZone: 'Asia/Tokyo' });
+    expect(equalToFirstStatus.body.appliedAt).toBe('2019-12-31');
+    await expectInvalidEdit(original.id, { appliedAt: '2020-01-01' });
   });
 
   it('deletes an owner application and cascades its history and notes', async () => {
@@ -913,7 +1008,7 @@ describe('Applications (PostgreSQL)', () => {
         fromStatus: 'AWAITING_RESPONSE', toStatus: 'IN_PROGRESS' },
     });
     await prisma.applicationNote.create({
-      data: { id: randomUUID(), applicationId: original.id, content: 'Interview' },
+      data: { id: randomUUID(), applicationId: original.id, content: 'Interview', sequence: 2 },
     });
 
     const response = await request(app.getHttpServer())
@@ -939,5 +1034,233 @@ describe('Applications (PostgreSQL)', () => {
     }
 
     expect(await prisma.application.findUniqueOrThrow({ where: { id: foreign.id } })).toEqual(foreign);
+  });
+
+  it('shares sequences between notes and status changes without reusing deleted positions', async () => {
+    const application = await createStoredApplication();
+    const baseUrl = `/applications/${application.id}`;
+    const firstNote = await request(app.getHttpServer())
+      .post(`${baseUrl}/notes`).set('Cookie', owner.cookie).send({ content: 'First' }).expect(201);
+    await request(app.getHttpServer())
+      .patch(`${baseUrl}/status`).set('Cookie', owner.cookie).send({ status: 'IN_PROGRESS' }).expect(200);
+    const secondNote = await request(app.getHttpServer())
+      .post(`${baseUrl}/notes`).set('Cookie', owner.cookie).send({ content: 'Second' }).expect(201);
+    await request(app.getHttpServer())
+      .patch(`${baseUrl}/status`).set('Cookie', owner.cookie).send({ status: 'OFFER_RECEIVED' }).expect(200);
+
+    const notes = await prisma.applicationNote.findMany({
+      where: { applicationId: application.id }, orderBy: { sequence: 'asc' },
+    });
+    const history = await prisma.applicationStatusHistory.findMany({
+      where: { applicationId: application.id }, orderBy: { sequence: 'asc' },
+    });
+    expect(notes.map((note) => note.sequence)).toEqual([1, 3]);
+    expect(history.map((change) => change.sequence)).toEqual([2, 4]);
+    expect(notes[0].id).toBe(firstNote.body.id);
+    expect(notes[1].id).toBe(secondNote.body.id);
+    const orderedTimestamps = [notes[0].createdAt, history[0].createdAt, notes[1].createdAt, history[1].createdAt];
+    expect(orderedTimestamps.every((date, index) => index === 0 || date >= orderedTimestamps[index - 1])).toBe(true);
+    const beforeRemoval = await prisma.application.findUniqueOrThrow({ where: { id: application.id } });
+    expect(beforeRemoval.lastEventSequence).toBe(4);
+    expect(beforeRemoval.lastEventAt).toEqual(history[1].createdAt);
+
+    await request(app.getHttpServer()).post(`${baseUrl}/status/undo`).set('Cookie', owner.cookie).expect(200);
+    await request(app.getHttpServer()).delete(`${baseUrl}/notes/${secondNote.body.id}`)
+      .set('Cookie', owner.cookie).expect(204);
+    expect(await prisma.applicationStatusHistory.findMany({ where: { applicationId: application.id } }))
+      .toMatchObject([{ sequence: 2, toStatus: 'IN_PROGRESS' }]);
+    expect(await prisma.applicationNote.findMany({ where: { applicationId: application.id } }))
+      .toMatchObject([{ sequence: 1, content: 'First' }]);
+    const afterRemoval = await prisma.application.findUniqueOrThrow({ where: { id: application.id } });
+    expect(afterRemoval.lastEventSequence).toBe(4);
+    expect(afterRemoval.lastEventAt).toEqual(beforeRemoval.lastEventAt);
+
+    await request(app.getHttpServer())
+      .patch(`${baseUrl}/status`).set('Cookie', owner.cookie).send({ status: 'REJECTED' }).expect(200);
+    const latest = await prisma.applicationStatusHistory.findFirstOrThrow({
+      where: { applicationId: application.id }, orderBy: { sequence: 'desc' },
+    });
+    expect(latest.sequence).toBe(5);
+    expect((await prisma.application.findUniqueOrThrow({ where: { id: application.id } })).lastEventAt)
+      .toEqual(latest.createdAt);
+  });
+
+  it('serializes concurrent note and status writes on one application', async () => {
+    const application = await createStoredApplication();
+    const baseUrl = `/applications/${application.id}`;
+
+    const [noteResponse, statusResponse] = await Promise.all([
+      request(app.getHttpServer()).post(`${baseUrl}/notes`)
+        .set('Cookie', owner.cookie).send({ content: 'Concurrent' }),
+      request(app.getHttpServer()).patch(`${baseUrl}/status`)
+        .set('Cookie', owner.cookie).send({ status: 'IN_PROGRESS' }),
+    ]);
+
+    expect(noteResponse.status).toBe(201);
+    expect(statusResponse.status).toBe(200);
+    const [note, change, stored] = await Promise.all([
+      prisma.applicationNote.findFirstOrThrow({ where: { applicationId: application.id } }),
+      prisma.applicationStatusHistory.findFirstOrThrow({ where: { applicationId: application.id } }),
+      prisma.application.findUniqueOrThrow({ where: { id: application.id } }),
+    ]);
+    expect([note.sequence, change.sequence].sort()).toEqual([1, 2]);
+    expect(stored.lastEventSequence).toBe(2);
+    expect(stored.lastEventAt).toEqual(note.sequence === 2 ? note.createdAt : change.createdAt);
+    expect(note.sequence === 1 ? note.createdAt <= change.createdAt : change.createdAt <= note.createdAt).toBe(true);
+  });
+
+  it('rolls back a failed note insert without advancing the event counter', async () => {
+    const application = await createStoredApplication();
+    const constraint = `note_failure_${randomUUID().replaceAll('-', '')}`;
+    await prisma.$executeRawUnsafe(
+      `ALTER TABLE "application_note" ADD CONSTRAINT "${constraint}" CHECK ("content" <> 'Blocked')`,
+    );
+
+    try {
+      await request(app.getHttpServer())
+        .post(`/applications/${application.id}/notes`)
+        .set('Cookie', owner.cookie).send({ content: 'Blocked' }).expect(500);
+
+      expect(await prisma.applicationNote.count({ where: { applicationId: application.id } })).toBe(0);
+      const stored = await prisma.application.findUniqueOrThrow({ where: { id: application.id } });
+      expect(stored.lastEventSequence).toBe(0);
+      expect(stored.lastEventAt).toBeNull();
+    } finally {
+      await prisma.$executeRawUnsafe(`ALTER TABLE "application_note" DROP CONSTRAINT "${constraint}"`);
+    }
+  });
+
+  it('waits for the application lock, reads committed controls and timestamps the event afterwards', async () => {
+    const application = await createStoredApplication();
+    const eventAt = new Date('2020-01-02T12:00:00.000Z');
+    const { response, barrier } = await withWaitingRequest(application.id, async (tx) => {
+      await tx.applicationStatusHistory.create({
+        data: { id: randomUUID(), applicationId: application.id, sequence: 1,
+          fromStatus: 'AWAITING_RESPONSE', toStatus: 'IN_PROGRESS', createdAt: eventAt },
+      });
+      await tx.application.update({ where: { id: application.id },
+        data: { status: 'IN_PROGRESS', lastEventSequence: 1, lastEventAt: eventAt } });
+    }, () => request(app.getHttpServer()).patch(`/applications/${application.id}/status`)
+      .set('Cookie', owner.cookie).send({ status: 'HIRED' }));
+
+    expect(response.status).toBe(200);
+    const event = await prisma.applicationStatusHistory.findUniqueOrThrow({
+      where: { applicationId_sequence: { applicationId: application.id, sequence: 2 } },
+    });
+    expect(event.fromStatus).toBe('IN_PROGRESS');
+    expect(event.createdAt.getTime()).toBeGreaterThan(barrier.getTime());
+  });
+
+  it('validates a waiting date edit against an event committed by the lock holder', async () => {
+    const application = await createStoredApplication(owner.id, '2020-01-01', 'UTC');
+    const eventAt = new Date('2020-01-02T12:00:00.000Z');
+    const { response } = await withWaitingRequest(application.id, async (tx) => {
+      await tx.applicationNote.create({ data: { id: randomUUID(), applicationId: application.id,
+        content: 'First', sequence: 1, createdAt: eventAt } });
+      await tx.application.update({ where: { id: application.id },
+        data: { lastEventSequence: 1, lastEventAt: eventAt } });
+    }, () => request(app.getHttpServer()).patch(`/applications/${application.id}`)
+      .set('Cookie', owner.cookie).send({ appliedAt: '2020-01-03' }));
+
+    expect(response.status).toBe(400);
+    const stored = await prisma.application.findUniqueOrThrow({ where: { id: application.id } });
+    expect(stored.appliedAt.toISOString().slice(0, 10)).toBe('2020-01-01');
+    expect(stored.lastEventSequence).toBe(1);
+    expect(stored.lastEventAt).toEqual(eventAt);
+  });
+
+  it('rolls back an inserted note when updating the application fails', async () => {
+    const application = await createStoredApplication();
+    const suffix = randomUUID().replaceAll('-', '');
+    const functionName = `reject_note_counter_${suffix}`;
+    const triggerName = `reject_note_counter_${suffix}`;
+    await prisma.$executeRawUnsafe(`
+      CREATE FUNCTION "${functionName}"() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW."id" = '${application.id}' AND NEW."lastEventSequence" > OLD."lastEventSequence" THEN
+          IF EXISTS (SELECT 1 FROM application_note WHERE "applicationId" = NEW."id"
+                     AND sequence = NEW."lastEventSequence") THEN
+            RAISE EXCEPTION 'note insert observed before counter failure';
+          END IF;
+          RAISE EXCEPTION 'counter updated without inserted note';
+        END IF;
+        RETURN NEW;
+      END $$
+    `);
+    try {
+      await prisma.$executeRawUnsafe(`CREATE TRIGGER "${triggerName}" BEFORE UPDATE ON application
+        FOR EACH ROW EXECUTE FUNCTION "${functionName}"()`);
+      const service = app.get(ApplicationsService);
+
+      await expect(service.createNote(owner.id, application.id, { content: 'Rollback' }))
+        .rejects.toThrow('note insert observed before counter failure');
+
+      expect(await prisma.applicationNote.count({ where: { applicationId: application.id } })).toBe(0);
+      expect(await prisma.application.findUniqueOrThrow({ where: { id: application.id } })).toEqual(application);
+    } finally {
+      await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "${triggerName}" ON application`);
+      await prisma.$executeRawUnsafe(`DROP FUNCTION "${functionName}"()`);
+    }
+  });
+
+  it('rejects clock regression without persisting a note or status change', async () => {
+    const application = await createStoredApplication();
+    const future = new Date('2999-01-01T00:00:00.000Z');
+    await prisma.application.update({ where: { id: application.id }, data: { lastEventAt: future } });
+
+    await request(app.getHttpServer()).post(`/applications/${application.id}/notes`)
+      .set('Cookie', owner.cookie).send({ content: 'New' }).expect(409);
+    await request(app.getHttpServer()).patch(`/applications/${application.id}/status`)
+      .set('Cookie', owner.cookie).send({ status: 'IN_PROGRESS' }).expect(409);
+
+    expect(await prisma.applicationNote.count({ where: { applicationId: application.id } })).toBe(0);
+    expect(await prisma.applicationStatusHistory.count({ where: { applicationId: application.id } })).toBe(0);
+    const stored = await prisma.application.findUniqueOrThrow({ where: { id: application.id } });
+    expect(stored.lastEventSequence).toBe(0);
+    expect(stored.lastEventAt).toEqual(future);
+    expect(stored.status).toBe('AWAITING_RESPONSE');
+  });
+
+  it('uses the stored time zone to validate new event dates', async () => {
+    const [{ databaseTime }] = await prisma.$queryRaw<Array<{ databaseTime: Date }>>`
+      SELECT (clock_timestamp() AT TIME ZONE 'UTC')::timestamp(3) AS "databaseTime"
+    `;
+    const appliedDate = formatCalendarDate(databaseTime, parseTimeZone('Pacific/Kiritimati'));
+    const valid = await createStoredApplication(owner.id, appliedDate, 'Pacific/Kiritimati');
+    const invalid = await createStoredApplication(owner.id, appliedDate, 'Etc/GMT+12');
+
+    await request(app.getHttpServer()).post(`/applications/${valid.id}/notes`)
+      .set('Cookie', owner.cookie).send({ content: 'Allowed' }).expect(201);
+    await request(app.getHttpServer()).post(`/applications/${invalid.id}/notes`)
+      .set('Cookie', owner.cookie).send({ content: 'Rejected' }).expect(400);
+    await request(app.getHttpServer()).patch(`/applications/${invalid.id}/status`)
+      .set('Cookie', owner.cookie).send({ status: 'IN_PROGRESS' }).expect(400);
+
+    expect(await prisma.applicationNote.count({ where: { applicationId: invalid.id } })).toBe(0);
+    expect(await prisma.applicationStatusHistory.count({ where: { applicationId: invalid.id } })).toBe(0);
+    expect((await prisma.application.findUniqueOrThrow({ where: { id: invalid.id } })).lastEventSequence).toBe(0);
+  });
+
+  it('allows editing appliedAt past a removed event without using lastEventAt as a bound', async () => {
+    const application = await createStoredApplication();
+    const recordedAt = new Date('2020-01-02T12:00:00.000Z');
+    const note = await prisma.applicationNote.create({
+      data: { id: randomUUID(), applicationId: application.id, content: 'Temporary', sequence: 1, createdAt: recordedAt },
+    });
+    await prisma.application.update({
+      where: { id: application.id }, data: { lastEventSequence: 1, lastEventAt: recordedAt },
+    });
+    expect('2020-01-03' > formatCalendarDate(recordedAt, parseTimeZone(timeZone))).toBe(true);
+    await request(app.getHttpServer()).delete(`/applications/${application.id}/notes/${note.id}`)
+      .set('Cookie', owner.cookie).expect(204);
+
+    const { body } = await request(app.getHttpServer())
+      .patch(`/applications/${application.id}`)
+      .set('Cookie', owner.cookie).send({ appliedAt: '2020-01-03' }).expect(200);
+
+    expect(body.appliedAt).toBe('2020-01-03');
+    const stored = await prisma.application.findUniqueOrThrow({ where: { id: application.id } });
+    expect(stored.lastEventSequence).toBe(1);
+    expect(stored.lastEventAt).toEqual(recordedAt);
   });
 });

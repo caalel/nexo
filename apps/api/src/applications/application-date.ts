@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 
 export function parseTimeZone(value: unknown): Intl.DateTimeFormat {
-  if (typeof value !== 'string' || !value) {
+  if (typeof value !== 'string' || !value || /^[+-]\d/.test(value)) {
     throw new BadRequestException('timeZone must be a valid IANA time zone');
   }
 

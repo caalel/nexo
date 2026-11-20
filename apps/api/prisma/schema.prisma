@@ -101,18 +101,21 @@ enum ApplicationStatus {
 }
 
 model Application {
-  id            String                     @id
-  userId        String
-  user          User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title         String
-  company       String?
-  url           String?
-  appliedAt     DateTime                   @db.Date
-  status        ApplicationStatus          @default(AWAITING_RESPONSE)
-  createdAt     DateTime                   @default(now())
-  updatedAt     DateTime                   @updatedAt
-  statusHistory ApplicationStatusHistory[]
-  notes         ApplicationNote[]
+  id                String                     @id
+  userId            String
+  user              User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title             String
+  company           String?
+  url               String?
+  appliedAt         DateTime                   @db.Date
+  timeZone          String
+  status            ApplicationStatus          @default(AWAITING_RESPONSE)
+  lastEventSequence Int                        @default(0)
+  lastEventAt       DateTime?
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+  statusHistory     ApplicationStatusHistory[]
+  notes             ApplicationNote[]
 
   @@index([userId, createdAt, id])
   @@map("application")
@@ -136,9 +139,11 @@ model ApplicationNote {
   applicationId String
   application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   content       String
+  sequence      Int
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
   @@index([applicationId, createdAt, id])
+  @@unique([applicationId, sequence])
   @@map("application_note")
 }
