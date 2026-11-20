@@ -4,6 +4,7 @@ import type { ApplicationStatus, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { formatCalendarDate, parseAppliedAt, parseTimeZone } from './application-date.js';
 import type { ApplicationNoteInput } from './application-note.pipe.js';
+import type { ApplicationTimelineEvent, ApplicationTimelineResponse } from './application-timeline.response.js';
 import type { ChangeApplicationStatusInput } from './change-application-status.pipe.js';
 import type { CreateApplicationInput } from './create-application.pipe.js';
 import type { UpdateApplicationInput } from './update-application.pipe.js';
@@ -113,6 +114,43 @@ export class ApplicationsService {
     }
 
     return toResponse(application);
+  }
+
+  async findTimeline(userId: string, id: string): Promise<ApplicationTimelineResponse> {
+    const application = await this.prisma.application.findFirst({
+      where: { id, userId },
+      select: {
+        appliedAt: true,
+        timeZone: true,
+        statusHistory: {
+          select: { sequence: true, createdAt: true, fromStatus: true, toStatus: true },
+        },
+        notes: {
+          select: { id: true, sequence: true, createdAt: true, content: true },
+        },
+      },
+    });
+
+    if (!application) {
+      throw new NotFoundException('Application not found');
+    }
+
+    const events: ApplicationTimelineEvent[] = [
+      { type: 'APPLICATION_APPLIED', sequence: 0, appliedAt: application.appliedAt.toISOString().slice(0, 10) },
+      ...application.statusHistory.map((change): ApplicationTimelineEvent => ({
+        type: 'STATUS_CHANGED',
+        ...change,
+        createdAt: change.createdAt.toISOString(),
+      })),
+      ...application.notes.map((note): ApplicationTimelineEvent => ({
+        type: 'NOTE_CREATED',
+        ...note,
+        createdAt: note.createdAt.toISOString(),
+      })),
+    ];
+    events.sort((left, right) => left.sequence - right.sequence);
+
+    return { timeZone: application.timeZone, events };
   }
 
   async update(userId: string, id: string, input: UpdateApplicationInput) {

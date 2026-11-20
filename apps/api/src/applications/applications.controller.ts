@@ -32,6 +32,11 @@ export class ApplicationsController {
     return this.applications.findOne(session.user.id, id);
   }
 
+  @Get(':id/timeline')
+  findTimeline(@Session() session: UserSession, @Param('id') id: string) {
+    return this.applications.findTimeline(session.user.id, id);
+  }
+
   @Patch(':id')
   update(
     @Session() session: UserSession,
