@@ -1,0 +1,34 @@
+export type ApplicationStatus =
+  | 'AWAITING_RESPONSE'
+  | 'IN_PROGRESS'
+  | 'OFFER_RECEIVED'
+  | 'REJECTED'
+  | 'WITHDRAWN'
+  | 'HIRED'
+  | 'NO_RESPONSE'
+
+export interface Application {
+  id: string
+  title: string
+  company: string | null
+  url: string | null
+  appliedAt: string
+  timeZone: string
+  status: ApplicationStatus
+  createdAt: string
+  updatedAt: string
+}
+
+export async function listApplications(signal: AbortSignal): Promise<Application[]> {
+  const response = await fetch(new URL('/applications', import.meta.env.VITE_API_URL), {
+    method: 'GET',
+    credentials: 'include',
+    signal,
+  })
+
+  if (!response.ok) {
+    throw new Error('Could not load applications')
+  }
+
+  return response.json()
+}

@@ -23,6 +23,28 @@
     "viewAll": "View all",
     "emptyApplications": "No applications to display."
   },
+  "applications": {
+    "description": "Track your applications and the progress of your hiring processes.",
+    "list": "Application list",
+    "application": "Application",
+    "status": "Status",
+    "date": "Date",
+    "empty": "No applications to display",
+    "emptyDescription": "Your applications will appear here so you can follow your hiring processes.",
+    "retry": "Try again",
+    "errors": {
+      "loadFailed": "Could not load applications. Please try again."
+    },
+    "statuses": {
+      "AWAITING_RESPONSE": "Awaiting response",
+      "IN_PROGRESS": "In selection",
+      "OFFER_RECEIVED": "Offer received",
+      "REJECTED": "Rejected",
+      "WITHDRAWN": "Withdrawn",
+      "HIRED": "Hired",
+      "NO_RESPONSE": "No response"
+    }
+  },
   "opportunities": {
     "description": "Manage jobs you're interested in before applying.",
     "createDescription": "Add a job you're interested in to follow or apply later.",

@@ -6,6 +6,7 @@ import { SessionRoute } from './features/auth/session-route'
 import { AppLayout } from './layouts/app-layout'
 import { Dashboard } from './features/dashboard/dashboard'
 import { Opportunities } from './features/opportunities/opportunities'
+import { Applications } from './features/applications/applications'
 
 export default function App() {
   const { t } = useTranslation()
@@ -21,10 +22,7 @@ export default function App() {
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/opportunities" element={<Opportunities />} />
-          <Route
-            path="/applications"
-            element={<h1 className="font-display text-2xl font-bold">{t('navigation.applications')}</h1>}
-          />
+          <Route path="/applications" element={<Applications />} />
           <Route
             path="/resumes"
             element={<h1 className="font-display text-2xl font-bold">{t('navigation.resumes')}</h1>}

@@ -23,6 +23,28 @@
     "viewAll": "Ver todas",
     "emptyApplications": "Nenhuma candidatura para exibir."
   },
+  "applications": {
+    "description": "Acompanhe suas candidaturas e o andamento dos processos seletivos.",
+    "list": "Lista de candidaturas",
+    "application": "Candidatura",
+    "status": "Status",
+    "date": "Data",
+    "empty": "Nenhuma candidatura para exibir",
+    "emptyDescription": "Suas candidaturas aparecerão aqui para você acompanhar os processos seletivos.",
+    "retry": "Tentar novamente",
+    "errors": {
+      "loadFailed": "Não foi possível carregar as candidaturas. Tente novamente."
+    },
+    "statuses": {
+      "AWAITING_RESPONSE": "Aguardando retorno",
+      "IN_PROGRESS": "Em seleção",
+      "OFFER_RECEIVED": "Proposta recebida",
+      "REJECTED": "Rejeitada",
+      "WITHDRAWN": "Desistência",
+      "HIRED": "Contratado",
+      "NO_RESPONSE": "Sem retorno"
+    }
+  },
   "opportunities": {
     "description": "Gerencie vagas de interesse que você encontrou antes de se candidatar.",
     "createDescription": "Cadastre uma vaga de interesse para acompanhar ou se candidatar depois.",
