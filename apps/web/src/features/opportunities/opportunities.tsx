@@ -98,7 +98,7 @@ export function Opportunities() {
           type="button"
           aria-haspopup="dialog"
           onClick={() => setCreating(true)}
-          className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-nexo-action px-4.5 text-sm font-semibold text-nexo-on-action shadow-xs transition-all hover:bg-nexo-action-hover active:translate-y-px active:bg-nexo-action-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none"
+          className="inline-flex min-h-11 shrink-0 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-nexo-action px-5 py-2 text-center text-sm font-semibold wrap-anywhere text-nexo-on-action transition-colors duration-150 enabled:hover:bg-nexo-action-hover enabled:active:bg-nexo-action-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none"
         >
           <svg
             className="size-4 fill-none stroke-current"
@@ -200,7 +200,7 @@ export function Opportunities() {
                   <button
                     type="button"
                     onClick={() => setCreating(true)}
-                    className="mt-6 inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-nexo-action px-4 py-2 text-sm font-semibold text-nexo-on-action transition-colors hover:bg-nexo-action-hover active:bg-nexo-action-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none"
+                    className="mt-6 inline-flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-nexo-action px-5 py-2 text-center text-sm font-semibold wrap-anywhere text-nexo-on-action transition-colors duration-150 enabled:hover:bg-nexo-action-hover enabled:active:bg-nexo-action-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none"
                   >
                     <svg
                       className="size-4 shrink-0 fill-none stroke-current"

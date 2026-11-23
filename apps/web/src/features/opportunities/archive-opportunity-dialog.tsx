@@ -68,14 +68,14 @@ export function ArchiveOpportunityDialog({ opportunity, onClose, onArchived }: A
           onClose()
         }
       }}
-      className="fixed inset-0 m-auto max-h-11/12 w-11/12 max-w-lg overflow-y-auto rounded-2xl border border-nexo-border/80 bg-nexo-surface p-6 text-nexo-text shadow-2xl backdrop:bg-nexo-overlay sm:p-7"
+      className="fixed inset-0 m-auto max-h-11/12 w-11/12 max-w-lg overflow-y-auto rounded-xl border border-nexo-border bg-nexo-surface p-5 text-nexo-text shadow-sm backdrop:bg-nexo-overlay sm:p-6"
     >
-      <header className="flex items-start justify-between gap-4 pb-5">
-        <div className="min-w-0">
-          <h2 id={titleId} className="font-display text-xl font-normal tracking-normal sm:text-2xl">
+      <header className="flex items-start justify-between gap-4 pb-6">
+        <div className="min-w-0 wrap-anywhere">
+          <h2 id={titleId} className="font-display text-xl font-normal leading-tight tracking-normal sm:text-2xl">
             {t('opportunities.archive')}
           </h2>
-          <p id={`${titleId}-description`} className="mt-1 wrap-anywhere text-xs text-nexo-muted sm:text-sm">
+          <p id={`${titleId}-description`} className="mt-1 wrap-anywhere text-sm leading-relaxed text-nexo-muted">
             {t('opportunities.archiveDescription', { title: opportunity.title })}
           </p>
         </div>
@@ -84,16 +84,16 @@ export function ArchiveOpportunityDialog({ opportunity, onClose, onArchived }: A
           onClick={onClose}
           disabled={pending}
           aria-label={t('opportunities.close')}
-          className="-mt-1.5 -mr-1.5 grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-nexo-muted enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:opacity-60"
+          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-nexo-muted transition-colors duration-150 enabled:hover:bg-nexo-surface-muted enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
         >
           <NavigationIcon name="close" />
         </button>
       </header>
 
-      <form onSubmit={submit} aria-label={t('opportunities.archive')} aria-busy={pending} className="grid gap-4.5">
-        <div className="grid gap-1.5">
+      <form onSubmit={submit} aria-label={t('opportunities.archive')} aria-busy={pending} className="grid gap-4">
+        <div className="grid gap-2">
           <div className="flex items-center justify-between gap-3">
-            <label htmlFor={reasonId} className="text-xs font-semibold sm:text-sm">
+            <label htmlFor={reasonId} className="text-sm font-medium">
               {t('opportunities.archiveReason')}
             </label>
             <span className="text-xs text-nexo-muted">{t('opportunities.optional')}</span>
@@ -109,7 +109,7 @@ export function ArchiveOpportunityDialog({ opportunity, onClose, onArchived }: A
               setReason(event.target.value)
               setFailed(false)
             }}
-            className="w-full resize-y rounded-xl border border-nexo-border-control bg-nexo-surface px-3.5 py-3 text-sm text-nexo-text transition-[border-color,box-shadow] enabled:hover:border-nexo-border-hover focus-visible:border-nexo-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
+            className="w-full resize-y rounded-lg border border-nexo-border-control bg-nexo-surface px-3.5 py-3 text-sm text-nexo-text transition-colors duration-150 enabled:hover:border-nexo-border-hover focus-visible:border-nexo-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
           />
           <p id={`${reasonId}-count`} className="text-right text-xs text-nexo-muted">
             {reason.length}/500
@@ -118,19 +118,19 @@ export function ArchiveOpportunityDialog({ opportunity, onClose, onArchived }: A
 
         {failed && <p role="alert" className="text-sm text-nexo-error">{t('opportunities.errors.archiveFailed')}</p>}
 
-        <div className="mt-2 flex flex-col-reverse gap-3 pt-3 sm:flex-row sm:justify-end">
+        <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}
             disabled={pending}
-            className="h-10 cursor-pointer rounded-xl border border-nexo-border-control px-4 text-sm font-medium text-nexo-muted transition-colors enabled:hover:bg-nexo-bg/40 enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+            className="min-h-11 min-w-0 cursor-pointer rounded-lg border border-nexo-border-control bg-nexo-surface px-4 py-2 text-center text-sm font-medium text-nexo-text transition-colors duration-150 enabled:hover:bg-nexo-surface-muted enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
           >
             {t('opportunities.cancel')}
           </button>
           <button
             type="submit"
             disabled={pending}
-            className="h-10 cursor-pointer rounded-xl bg-nexo-action px-5 text-sm font-semibold text-nexo-on-action shadow-xs transition-colors enabled:hover:bg-nexo-action-hover enabled:active:bg-nexo-action-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
+            className="min-h-11 min-w-0 cursor-pointer rounded-lg bg-nexo-action px-5 py-2 text-center text-sm font-semibold wrap-anywhere text-nexo-on-action transition-colors duration-150 enabled:hover:bg-nexo-action-hover enabled:active:bg-nexo-action-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
           >
             {t(pending ? 'opportunities.archiving' : 'opportunities.archive')}
           </button>

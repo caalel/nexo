@@ -123,7 +123,7 @@ export function OpportunityCard({ opportunity, onArchive, onDelete, onEdit, onRe
               aria-label={t(archived ? 'opportunities.reopenAction' : 'opportunities.archiveAction', { title: opportunity.title })}
               title={pending ? t('opportunities.reopening') : t(archived ? 'opportunities.reopen' : 'opportunities.archive')}
               onClick={archived ? reopen : () => onArchive(opportunity)}
-              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-nexo-border-control text-nexo-muted transition-colors enabled:hover:border-nexo-border-hover enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-nexo-border-control text-nexo-muted transition-colors enabled:hover:border-nexo-border-hover enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
             >
               <svg
                 className="size-4 fill-none stroke-current"

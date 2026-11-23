@@ -160,7 +160,7 @@ export function SignUp() {
         <header className="mb-6 sm:mb-8">
           <h1
             id="signup-title"
-            className="max-w-sm font-display text-3xl leading-[1.18] font-normal tracking-normal sm:text-[34px]"
+            className="max-w-sm font-display text-3xl leading-tight font-normal tracking-normal sm:text-4xl"
           >
             {t('signup.title')}
           </h1>
@@ -221,7 +221,7 @@ export function SignUp() {
           {errors.form && (
             <p
               role="alert"
-              className="-mt-1 border-l-2 border-nexo-error py-px pl-3 text-xs leading-normal text-nexo-muted"
+              className="-mt-1 border-l-2 border-nexo-error py-px pl-3 text-xs leading-normal text-nexo-error"
             >
               {t(`signup.errors.${errors.form}`)}
             </p>
@@ -235,7 +235,7 @@ export function SignUp() {
           <button
             type="submit"
             disabled={pending || created}
-            className="mt-2 flex h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent bg-nexo-action text-sm font-semibold text-nexo-on-action transition-[background-color,transform,box-shadow,opacity] duration-150 enabled:hover:bg-nexo-action-hover enabled:active:translate-y-px enabled:active:bg-nexo-action-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
+            className="mt-2 flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent bg-nexo-action px-5 py-2 text-center text-sm font-semibold wrap-anywhere text-nexo-on-action transition-colors duration-150 enabled:hover:bg-nexo-action-hover enabled:active:bg-nexo-action-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
           >
             {pending && (
               <span

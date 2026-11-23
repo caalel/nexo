@@ -111,14 +111,14 @@ export function CreateOpportunityDialog({ open, onClose, onCreated }: CreateOppo
         }
       }}
       aria-describedby={`${titleId}-description`}
-      className="fixed inset-0 m-auto max-h-11/12 w-11/12 max-w-lg overflow-y-auto rounded-2xl border border-nexo-border/80 bg-nexo-surface p-6 text-nexo-text shadow-2xl backdrop:bg-nexo-overlay sm:p-7"
+      className="fixed inset-0 m-auto max-h-11/12 w-11/12 max-w-lg overflow-y-auto rounded-xl border border-nexo-border bg-nexo-surface p-5 text-nexo-text shadow-sm backdrop:bg-nexo-overlay sm:p-6"
     >
-      <header className="flex items-start justify-between gap-4 pb-5">
-        <div>
-          <h2 id={titleId} className="font-display text-xl font-normal tracking-normal sm:text-2xl">
+      <header className="flex items-start justify-between gap-4 pb-6">
+        <div className="min-w-0 wrap-anywhere">
+          <h2 id={titleId} className="font-display text-xl font-normal leading-tight tracking-normal sm:text-2xl">
             {t('opportunities.new')}
           </h2>
-          <p id={`${titleId}-description`} className="mt-1 text-xs text-nexo-muted sm:text-sm">
+          <p id={`${titleId}-description`} className="mt-1 text-sm leading-relaxed text-nexo-muted">
             {t('opportunities.createDescription')}
           </p>
         </div>
@@ -127,24 +127,24 @@ export function CreateOpportunityDialog({ open, onClose, onCreated }: CreateOppo
           onClick={onClose}
           disabled={pending}
           aria-label={t('opportunities.close')}
-          className="-mt-1.5 -mr-1.5 grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-nexo-muted hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
+          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-nexo-muted transition-colors duration-150 enabled:hover:bg-nexo-surface-muted enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
         >
           <NavigationIcon name="close" />
         </button>
       </header>
 
       <form
-        className="grid gap-4.5"
+        className="grid gap-4"
         noValidate
         onSubmit={submit}
         aria-label={t('opportunities.new')}
         aria-busy={pending}
       >
         {(['title', 'url', 'company'] as const).map((field) => (
-          <div key={field} className="grid gap-1.5">
+          <div key={field} className="grid gap-2">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-1">
-                <label htmlFor={`opportunity-${field}`} className="text-xs font-semibold sm:text-sm">
+                <label htmlFor={`opportunity-${field}`} className="text-sm font-medium">
                   {t(`opportunities.${field}`)}
                 </label>
                 {field === 'title' && <span aria-hidden="true" className="text-nexo-action">*</span>}
@@ -163,7 +163,7 @@ export function CreateOpportunityDialog({ open, onClose, onCreated }: CreateOppo
               disabled={pending}
               aria-invalid={Boolean(errors[field])}
               aria-describedby={errors[field] ? `opportunity-${field}-error` : undefined}
-              className={`h-11 w-full rounded-xl border bg-nexo-surface px-3.5 text-sm text-nexo-text transition-[border-color,box-shadow] placeholder:text-nexo-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none ${errors[field] ? 'border-nexo-error' : 'border-nexo-border-control enabled:hover:border-nexo-border-hover focus-visible:border-nexo-focus'}`}
+              className={`h-11 w-full rounded-lg border bg-nexo-surface px-3.5 text-sm text-nexo-text transition-colors duration-150 placeholder:text-nexo-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none ${errors[field] ? 'border-nexo-error' : 'border-nexo-border-control enabled:hover:border-nexo-border-hover focus-visible:border-nexo-focus'}`}
             />
             {errors[field] && (
               <p id={`opportunity-${field}-error`} role="alert" className="text-xs text-nexo-error">
@@ -175,19 +175,19 @@ export function CreateOpportunityDialog({ open, onClose, onCreated }: CreateOppo
 
         {errors.form && <p role="alert" className="text-sm text-nexo-error">{t(`opportunities.errors.${errors.form}`)}</p>}
 
-        <div className="mt-2 flex flex-col-reverse gap-3 pt-3 sm:flex-row sm:justify-end">
+        <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}
             disabled={pending}
-            className="h-10 cursor-pointer rounded-xl border border-nexo-border-control px-4 text-sm font-medium text-nexo-muted transition-colors hover:bg-nexo-bg/40 hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none"
+            className="min-h-11 min-w-0 cursor-pointer rounded-lg border border-nexo-border-control bg-nexo-surface px-4 py-2 text-center text-sm font-medium text-nexo-text transition-colors duration-150 enabled:hover:bg-nexo-surface-muted enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
           >
             {t('opportunities.cancel')}
           </button>
           <button
             type="submit"
             disabled={pending}
-            className="h-10 cursor-pointer rounded-xl bg-nexo-action px-5 text-sm font-semibold text-nexo-on-action shadow-xs transition-colors enabled:hover:bg-nexo-action-hover enabled:active:bg-nexo-action-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
+            className="min-h-11 min-w-0 cursor-pointer rounded-lg bg-nexo-action px-5 py-2 text-center text-sm font-semibold wrap-anywhere text-nexo-on-action transition-colors duration-150 enabled:hover:bg-nexo-action-hover enabled:active:bg-nexo-action-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
           >
             {t(pending ? 'opportunities.saving' : 'opportunities.save')}
           </button>
