@@ -24,6 +24,12 @@
     "emptyApplications": "Nenhuma candidatura para exibir."
   },
   "applications": {
+    "summary": {
+      "total": "Total",
+      "open": "Em aberto",
+      "offers": "Propostas",
+      "closed": "Encerradas"
+    },
     "description": "Acompanhe suas candidaturas e o andamento dos processos seletivos.",
     "list": "Lista de candidaturas",
     "application": "Candidatura",

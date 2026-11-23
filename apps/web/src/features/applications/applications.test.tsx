@@ -57,11 +57,20 @@ it('loads applications with session cookies and displays the table in API order'
   const rows = within(table).getAllByRole('row').slice(1)
   expect(within(rows[0]).getByText(application.title)).toBeDefined()
   expect(within(rows[0]).getByText(application.company)).toBeDefined()
-  expect(within(rows[1]).getAllByRole('cell')[0].textContent).toBe('API engineer')
+  const secondRowCells = within(rows[1]).getAllByRole('cell')
+  expect(within(secondRowCells[0]).getByText('API engineer')).toBeDefined()
   expect(within(rows[0]).getByText('Aguardando retorno')).toBeDefined()
   expect(within(rows[1]).getByText('Em seleção')).toBeDefined()
-  expect(within(rows[0]).getByText('01/03/2020').getAttribute('datetime')).toBe('2020-03-01')
-  expect(within(rows[1]).getByText('29/02/2020').getAttribute('datetime')).toBe('2020-02-29')
+  const firstRowDates = within(rows[0]).getAllByText('01/03/2020')
+  const secondRowDates = within(rows[1]).getAllByText('29/02/2020')
+  expect(firstRowDates).toHaveLength(2)
+  expect(secondRowDates).toHaveLength(2)
+  for (const date of firstRowDates) {
+    expect(date.getAttribute('datetime')).toBe('2020-03-01')
+  }
+  for (const date of secondRowDates) {
+    expect(date.getAttribute('datetime')).toBe('2020-02-29')
+  }
   expect(within(table).queryByRole('link')).toBeNull()
   expect(within(table).queryByRole('button')).toBeNull()
   expect(screen.queryByRole('status')).toBeNull()
@@ -76,15 +85,70 @@ it('reformats application dates when the active language changes', async () => {
   render(<App />, { wrapper: BrowserRouter })
   const table = within(await screen.findByRole('table'))
 
-  expect(table.getByText('07/11/2026').getAttribute('datetime')).toBe(appliedAt)
+  const portugueseDates = table.getAllByText('07/11/2026')
+  expect(portugueseDates).toHaveLength(2)
+  for (const date of portugueseDates) {
+    expect(date.getAttribute('datetime')).toBe(appliedAt)
+  }
 
   await act(async () => { await i18n.changeLanguage('en') })
 
-  expect(table.getByText('11/7/26').getAttribute('datetime')).toBe(appliedAt)
+  const englishDates = table.getAllByText('11/7/26')
+  expect(englishDates).toHaveLength(2)
+  for (const date of englishDates) {
+    expect(date.getAttribute('datetime')).toBe(appliedAt)
+  }
 
   await act(async () => { await i18n.changeLanguage('pt-BR') })
 
-  expect(table.getByText('07/11/2026').getAttribute('datetime')).toBe(appliedAt)
+  const restoredPortugueseDates = table.getAllByText('07/11/2026')
+  expect(restoredPortugueseDates).toHaveLength(2)
+  for (const date of restoredPortugueseDates) {
+    expect(date.getAttribute('datetime')).toBe(appliedAt)
+  }
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it.each([
+  ['AWAITING_RESPONSE', 1, 0, 0],
+  ['IN_PROGRESS', 1, 0, 0],
+  ['OFFER_RECEIVED', 0, 1, 0],
+  ['REJECTED', 0, 0, 1],
+  ['WITHDRAWN', 0, 0, 1],
+  ['HIRED', 0, 0, 1],
+  ['NO_RESPONSE', 0, 0, 1],
+] as const)('classifies %s in the appropriate summary indicator', async (status, open, offers, closed) => {
+  fetch.mockResolvedValueOnce(Response.json([{ ...application, status }]))
+  render(<App />, { wrapper: BrowserRouter })
+  await screen.findByRole('table')
+
+  for (const [label, count] of [['Total', 1], ['Em aberto', open], ['Propostas', offers], ['Encerradas', closed]] as const) {
+    expect(within(screen.getByRole('article', { name: label })).getByText(String(count))).toBeDefined()
+  }
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('updates the four summary indicators after the list arrives and translates their labels', async () => {
+  let complete!: (response: Response) => void
+  fetch.mockReturnValueOnce(new Promise<Response>((resolve) => { complete = resolve }))
+  render(<App />, { wrapper: BrowserRouter })
+
+  expect(screen.queryByRole('article', { name: 'Total' })).toBeNull()
+
+  const statuses = ['AWAITING_RESPONSE', 'IN_PROGRESS', 'IN_PROGRESS', 'OFFER_RECEIVED', 'REJECTED', 'WITHDRAWN', 'HIRED', 'NO_RESPONSE']
+  await act(async () => complete(Response.json(statuses.map((status, index) => ({
+    ...application, id: `application-${index}`, status,
+  })))))
+
+  for (const [label, count] of [['Total', 8], ['Em aberto', 3], ['Propostas', 1], ['Encerradas', 4]] as const) {
+    expect(within(screen.getByRole('article', { name: label })).getByText(String(count))).toBeDefined()
+  }
+
+  await act(async () => { await i18n.changeLanguage('en') })
+
+  for (const [label, count] of [['Total', 8], ['Open', 3], ['Offers', 1], ['Closed', 4]] as const) {
+    expect(within(screen.getByRole('article', { name: label })).getByText(String(count))).toBeDefined()
+  }
   expect(fetch).toHaveBeenCalledTimes(1)
 })
 
@@ -92,6 +156,9 @@ it('renders an empty state without a table or a create action', async () => {
   render(<App />, { wrapper: BrowserRouter })
 
   expect(await screen.findByRole('heading', { name: 'Nenhuma candidatura para exibir' })).toBeDefined()
+  for (const label of ['Total', 'Em aberto', 'Propostas', 'Encerradas']) {
+    expect(within(screen.getByRole('article', { name: label })).getByText('0')).toBeDefined()
+  }
   expect(screen.queryByRole('table')).toBeNull()
   expect(within(screen.getByRole('main')).queryByRole('button')).toBeNull()
 })
@@ -152,7 +219,11 @@ it.each(['America/Los_Angeles', 'Asia/Tokyo', 'Pacific/Kiritimati'])(
 
     const table = await screen.findByRole('table')
 
-    expect(within(table).getByText('01/01/2020').getAttribute('datetime')).toBe('2020-01-01')
+    const dates = within(table).getAllByText('01/01/2020')
+    expect(dates).toHaveLength(2)
+    for (const date of dates) {
+      expect(date.getAttribute('datetime')).toBe('2020-01-01')
+    }
   },
 )
 

@@ -1,12 +1,61 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { listApplications, type Application } from './applications-api'
+import { listApplications, type Application, type ApplicationStatus } from './applications-api'
+
+const statusPresentation = {
+  AWAITING_RESPONSE: {
+    group: 'open',
+    badge: 'border-nexo-border/60 bg-nexo-bg/40 text-nexo-muted',
+  },
+  IN_PROGRESS: {
+    group: 'open',
+    badge: 'border-nexo-accent/30 bg-nexo-accent/10 text-nexo-accent',
+  },
+  OFFER_RECEIVED: {
+    group: 'offers',
+    badge: 'border-nexo-positive/20 bg-nexo-positive/5 text-nexo-positive',
+  },
+  HIRED: {
+    group: 'closed',
+    badge: 'border-nexo-success/40 bg-nexo-success/15 text-nexo-success',
+  },
+  REJECTED: {
+    group: 'closed',
+    badge: 'border-nexo-error/30 bg-nexo-error/10 text-nexo-error',
+  },
+  WITHDRAWN: {
+    group: 'closed',
+    badge: 'border-nexo-error/30 bg-nexo-error/10 text-nexo-error',
+  },
+  NO_RESPONSE: {
+    group: 'closed',
+    badge: 'border-nexo-warning/30 bg-nexo-warning/10 text-nexo-warning',
+  },
+} satisfies Record<ApplicationStatus, { group: 'open' | 'offers' | 'closed'; badge: string }>
 
 export function Applications() {
   const { t, i18n } = useTranslation()
   const [applications, setApplications] = useState<Application[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
+  const indicators = [
+    { key: 'total', count: applications.length, marker: 'bg-nexo-muted' },
+    {
+      key: 'open',
+      count: applications.filter((application) => statusPresentation[application.status].group === 'open').length,
+      marker: 'bg-nexo-accent',
+    },
+    {
+      key: 'offers',
+      count: applications.filter((application) => statusPresentation[application.status].group === 'offers').length,
+      marker: 'bg-nexo-positive',
+    },
+    {
+      key: 'closed',
+      count: applications.filter((application) => statusPresentation[application.status].group === 'closed').length,
+      marker: 'border border-nexo-muted',
+    },
+  ] as const
   const dateFormat = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
     dateStyle: 'short',
     timeZone: 'UTC',
@@ -38,6 +87,26 @@ export function Applications() {
         <p className="mt-1 text-sm leading-relaxed text-nexo-muted">{t('applications.description')}</p>
       </header>
 
+      {status === 'ready' && (
+        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {indicators.map((indicator) => (
+            <article
+              key={indicator.key}
+              aria-labelledby={`applications-summary-${indicator.key}`}
+              className="min-w-0 rounded-xl border border-nexo-border/60 bg-nexo-surface p-4 sm:p-5"
+            >
+              <div className="flex items-center gap-2">
+                <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${indicator.marker}`} />
+                <h2 id={`applications-summary-${indicator.key}`} className="font-sans text-xs font-medium text-nexo-muted sm:text-sm">
+                  {t(`applications.summary.${indicator.key}`)}
+                </h2>
+              </div>
+              <p className="mt-3 font-display text-2xl font-bold tabular-nums">{indicator.count}</p>
+            </article>
+          ))}
+        </div>
+      )}
+
       {status === 'loading' && <p role="status" className="text-sm text-nexo-muted">{t('common.loading')}</p>}
       {status === 'error' && (
         <div role="alert" className="rounded-xl border border-nexo-border bg-nexo-surface p-5">
@@ -67,31 +136,37 @@ export function Applications() {
           role="region"
           aria-label={t('applications.list')}
           tabIndex={0}
-          className="overflow-x-auto rounded-xl border border-nexo-border/60 bg-nexo-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent"
+          className="min-w-0 overflow-x-auto rounded-xl border border-nexo-border/60 bg-nexo-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent"
         >
-          <table aria-labelledby="applications-title" className="w-full min-w-lg text-left text-sm">
+          <table aria-labelledby="applications-title" className="w-full text-left text-sm">
             <thead className="border-b border-nexo-border/60 bg-nexo-bg/30 text-nexo-muted">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium sm:px-6">{t('applications.application')}</th>
                 <th scope="col" className="px-4 py-3 font-medium sm:px-6">{t('applications.status')}</th>
-                <th scope="col" className="px-4 py-3 font-medium sm:px-6">{t('applications.date')}</th>
+                <th scope="col" className="hidden px-4 py-3 font-medium sm:table-cell sm:px-6">{t('applications.date')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-nexo-border/40">
               {applications.map((application) => (
                 <tr key={application.id}>
-                  <td className="min-w-40 px-4 py-4 sm:px-6">
+                  <td className="px-4 py-3.5 sm:px-6 sm:py-4">
                     <p className="wrap-anywhere font-semibold">{application.title}</p>
-                    {application.company && (
-                      <p className="mt-1 wrap-anywhere text-xs text-nexo-muted">{application.company}</p>
-                    )}
+                    <p className="mt-1 wrap-anywhere text-xs text-nexo-muted">
+                      {application.company}
+                      <span className="sm:hidden">
+                        {application.company && <span aria-hidden="true"> • </span>}
+                        <time dateTime={application.appliedAt}>
+                          {dateFormat.format(new Date(`${application.appliedAt}T00:00:00Z`))}
+                        </time>
+                      </span>
+                    </p>
                   </td>
-                  <td className="px-4 py-4 sm:px-6">
-                    <span className="inline-flex whitespace-nowrap rounded-full border border-nexo-border/60 bg-nexo-bg/40 px-2.5 py-1 text-xs font-medium text-nexo-muted">
+                  <td className="px-4 py-3.5 sm:px-6 sm:py-4">
+                    <span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium ${statusPresentation[application.status].badge}`}>
                       {t(`applications.statuses.${application.status}`)}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-4 text-nexo-muted tabular-nums sm:px-6">
+                  <td className="hidden whitespace-nowrap px-4 py-4 text-nexo-muted tabular-nums sm:table-cell sm:px-6">
                     <time dateTime={application.appliedAt}>
                       {dateFormat.format(new Date(`${application.appliedAt}T00:00:00Z`))}
                     </time>

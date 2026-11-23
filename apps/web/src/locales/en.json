@@ -24,6 +24,12 @@
     "emptyApplications": "No applications to display."
   },
   "applications": {
+    "summary": {
+      "total": "Total",
+      "open": "Open",
+      "offers": "Offers",
+      "closed": "Closed"
+    },
     "description": "Track your applications and the progress of your hiring processes.",
     "list": "Application list",
     "application": "Application",
