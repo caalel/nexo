@@ -50,7 +50,7 @@ export function OpportunityCard({ opportunity, onArchive, onDelete, onEdit, onRe
       <div className={`flex justify-between gap-3 sm:items-center sm:gap-6 ${archived ? 'flex-row items-start' : 'flex-col sm:flex-row'}`}>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-2">
-            <h2 id={titleId} className="wrap-anywhere font-sans text-base font-semibold transition-colors group-hover:text-nexo-accent motion-reduce:transition-none">
+            <h2 id={titleId} className="wrap-anywhere font-sans text-base font-semibold transition-colors group-hover:text-nexo-action motion-reduce:transition-none">
               {opportunity.title}
             </h2>
             {opportunity.company && (
@@ -66,7 +66,7 @@ export function OpportunityCard({ opportunity, onArchive, onDelete, onEdit, onRe
               target="_blank"
               rel="noopener noreferrer"
               aria-label={t('opportunities.openLink', { domain: new URL(opportunity.url).hostname })}
-              className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-sm text-xs font-medium text-nexo-muted transition-colors hover:text-nexo-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent motion-reduce:transition-none"
+              className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-sm text-xs font-medium text-nexo-muted transition-colors hover:text-nexo-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none"
             >
               <svg
                 className="size-3.5 shrink-0 fill-none stroke-current"
@@ -99,7 +99,7 @@ export function OpportunityCard({ opportunity, onArchive, onDelete, onEdit, onRe
                 aria-label={t('opportunities.editAction', { title: opportunity.title })}
                 title={t('opportunities.edit')}
                 onClick={() => onEdit(opportunity)}
-                className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-nexo-border/50 text-nexo-muted transition-colors hover:border-nexo-accent/50 hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-nexo-accent motion-reduce:transition-none"
+                className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-nexo-border-control text-nexo-muted transition-colors hover:border-nexo-border-hover hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none"
               >
                 <svg
                   className="size-3.5 fill-none stroke-current"
@@ -123,7 +123,7 @@ export function OpportunityCard({ opportunity, onArchive, onDelete, onEdit, onRe
               aria-label={t(archived ? 'opportunities.reopenAction' : 'opportunities.archiveAction', { title: opportunity.title })}
               title={pending ? t('opportunities.reopening') : t(archived ? 'opportunities.reopen' : 'opportunities.archive')}
               onClick={archived ? reopen : () => onArchive(opportunity)}
-              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-nexo-border/50 text-nexo-muted transition-colors enabled:hover:border-nexo-accent/50 enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-nexo-accent disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-nexo-border-control text-nexo-muted transition-colors enabled:hover:border-nexo-border-hover enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
             >
               <svg
                 className="size-4 fill-none stroke-current"
@@ -144,7 +144,7 @@ export function OpportunityCard({ opportunity, onArchive, onDelete, onEdit, onRe
               aria-label={t('opportunities.deleteAction', { title: opportunity.title })}
               title={t('opportunities.delete')}
               onClick={() => onDelete(opportunity)}
-              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-nexo-border/50 text-nexo-muted transition-colors hover:border-nexo-error/50 hover:text-nexo-error focus-visible:outline-2 focus-visible:outline-nexo-accent motion-reduce:transition-none"
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-nexo-border-control text-nexo-muted transition-colors hover:border-nexo-error hover:text-nexo-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none"
             >
               <svg
                 className="size-3.5 fill-none stroke-current"
@@ -181,7 +181,7 @@ export function OpportunityCard({ opportunity, onArchive, onDelete, onEdit, onRe
                 aria-expanded={reasonOpen}
                 aria-controls={reasonId}
                 onClick={() => setReasonOpen((current) => !current)}
-                className="shrink-0 cursor-pointer rounded-sm font-medium text-nexo-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent"
+                className="shrink-0 cursor-pointer rounded-sm font-medium text-nexo-action hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
               >
                 {t(reasonOpen ? 'opportunities.hideReason' : 'opportunities.showReason')}
               </button>

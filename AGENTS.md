@@ -6,10 +6,7 @@
 - Treat repository files and installed tooling as the source of truth.
 - Keep changes within the task; investigate conflicts before changing established behavior.
 - Read only the code and documentation needed for the task; batch independent reads and checks.
-- If visual references (Figma, screenshots, design files, etc.) are insufficient to reproduce the layout faithfully, stop implementation and ask the user for the missing information or references; do not invent or assume visual details.
-- Treat Figma Make files solely as visual references, not architectural guidance: reproduce the design faithfully without copying prototype component structure, file organization, logic, or architectural decisions; follow React and TypeScript best practices and existing Nexo conventions.
-- Use manually supplied Figma Make files as the default design reference; inspect only the files needed to understand layout, spacing, dimensions, typography, colors, visual states, responsiveness, and interactions, and reuse suitable existing Nexo components.
-- Access Figma through MCP or other integrations only when explicitly requested; do not use browsers or web searches as substitutes for missing reference files, and request only the specific essential material that is missing.
+- Before creating or modifying interfaces, visual components, styles, or tokens, consult [docs/DESIGN.md](docs/DESIGN.md) for visual identity, typography, colors, component treatment, accessibility, and responsive design decisions; distinguish proposed guidance from the currently implemented frontend.
 
 ## Repository
 - Use npm workspaces: `apps/web` (React, TypeScript, Vite) and `apps/api` (NestJS, TypeScript).

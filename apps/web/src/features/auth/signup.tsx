@@ -160,7 +160,7 @@ export function SignUp() {
         <header className="mb-6 sm:mb-8">
           <h1
             id="signup-title"
-            className="max-w-sm font-display text-3xl leading-[1.18] font-bold tracking-[-0.037em] sm:text-[34px]"
+            className="max-w-sm font-display text-3xl leading-[1.18] font-normal tracking-normal sm:text-[34px]"
           >
             {t('signup.title')}
           </h1>
@@ -235,12 +235,12 @@ export function SignUp() {
           <button
             type="submit"
             disabled={pending || created}
-            className="mt-2 flex h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent bg-nexo-accent text-sm font-semibold text-nexo-bg transition-[background-color,transform,box-shadow,opacity] duration-150 enabled:hover:bg-nexo-accent-hover enabled:hover:shadow-nexo-button enabled:active:translate-y-px enabled:active:bg-nexo-accent-active focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-nexo-text/30 disabled:cursor-not-allowed disabled:opacity-70 motion-reduce:transition-none"
+            className="mt-2 flex h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent bg-nexo-action text-sm font-semibold text-nexo-on-action transition-[background-color,transform,box-shadow,opacity] duration-150 enabled:hover:bg-nexo-action-hover enabled:active:translate-y-px enabled:active:bg-nexo-action-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
           >
             {pending && (
               <span
                 aria-hidden="true"
-                className="size-4 animate-spin rounded-full border-2 border-nexo-bg/30 border-t-nexo-bg motion-reduce:animate-none"
+                className="size-4 animate-spin rounded-full border-2 border-current/30 border-t-current motion-reduce:animate-none"
               />
             )}
             {t(pending ? 'signup.pending' : created ? 'signup.created' : 'signup.submit')}
@@ -251,7 +251,7 @@ export function SignUp() {
           {t('signup.footer')}{' '}
           <Link
             to="/login"
-            className="font-semibold text-nexo-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent"
+            className="font-semibold text-nexo-action hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
           >
             {t('signup.login')}
           </Link>

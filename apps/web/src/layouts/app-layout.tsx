@@ -64,10 +64,10 @@ export function AppLayout() {
   }
 
   return (
-    <div className="flex min-h-svh overflow-x-clip bg-nexo-bg font-sans text-nexo-text">
+    <div className="flex min-h-svh w-full min-w-0 bg-nexo-bg font-sans text-nexo-text">
       <aside
         aria-label={t('navigation.desktop')}
-        className={`sticky top-0 hidden h-svh shrink-0 flex-col border-r border-nexo-border/50 bg-nexo-bg transition-[width] duration-300 ease-out motion-reduce:transition-none md:flex ${collapsed ? 'w-20' : 'w-60'}`}
+        className={`sticky top-0 hidden h-svh shrink-0 flex-col border-r border-nexo-border bg-nexo-sidebar transition-[width] duration-300 ease-out motion-reduce:transition-none md:flex ${collapsed ? 'w-20' : 'w-60'}`}
       >
         <div className={`flex h-20 shrink-0 items-center ${collapsed ? 'justify-center px-3' : 'px-6'}`}>
           <Wordmark size={collapsed ? 'sm' : 'sidebar'} />
@@ -77,7 +77,7 @@ export function AppLayout() {
           aria-label={t(collapsed ? 'navigation.expand' : 'navigation.collapse')}
           aria-expanded={!collapsed}
           onClick={toggleSidebar}
-          className="absolute top-7 -right-3.5 z-20 grid size-7 cursor-pointer place-items-center rounded-full border border-nexo-border/70 bg-nexo-surface text-nexo-muted shadow-md transition-colors hover:border-nexo-accent/60 hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent"
+          className="absolute top-7 -right-3.5 z-20 grid size-7 cursor-pointer place-items-center rounded-full border border-nexo-border-control bg-nexo-sidebar text-nexo-muted transition-colors hover:border-nexo-border-hover hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
         >
           <NavigationIcon name={collapsed ? 'expand' : 'collapse'} className="size-3.5" />
         </button>
@@ -87,7 +87,7 @@ export function AppLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-nexo-border/50 bg-nexo-bg px-5 md:hidden">
+        <header className="sticky top-0 z-30 flex h-16 min-w-0 shrink-0 items-center justify-between gap-3 border-b border-nexo-border bg-nexo-sidebar px-4 sm:px-8 md:hidden">
           <Wordmark size="sm" />
           <button
             type="button"
@@ -95,13 +95,13 @@ export function AppLayout() {
             aria-expanded={mobileOpen}
             aria-controls={mobileOpen ? menuId : undefined}
             onClick={() => setMobileOpen(true)}
-            className="grid size-10 cursor-pointer place-items-center rounded-xl border border-nexo-border/70 bg-nexo-surface text-nexo-muted hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-nexo-accent"
+            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-nexo-border-control bg-nexo-sidebar text-nexo-muted hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
           >
             <NavigationIcon name="menu" />
           </button>
         </header>
-        <main className="min-w-0 flex-1 px-5 py-8 sm:px-8 sm:py-10 md:px-10 lg:px-12 xl:px-16">
-          <div className="mx-auto w-full max-w-5xl">
+        <main className="min-w-0 flex-1 px-4 py-8 sm:px-8 sm:py-10 md:px-10 lg:px-12 xl:px-16">
+          <div className="mx-auto w-full min-w-0 max-w-5xl">
             <Outlet />
           </div>
         </main>
@@ -117,11 +117,11 @@ export function AppLayout() {
             setMobileOpen(false)
           }
         }}
-        className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none border-0 bg-transparent p-0 text-nexo-text backdrop:bg-black/60 backdrop:backdrop-blur-xs md:hidden"
+        className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none border-0 bg-transparent p-0 text-nexo-text backdrop:bg-nexo-overlay md:hidden"
       >
         {mobileOpen && (
           <aside
-            className="absolute inset-y-0 left-0 flex w-72 max-w-full flex-col border-r border-nexo-border/60 bg-nexo-bg p-6 shadow-2xl"
+            className="absolute inset-y-0 left-0 flex w-72 max-w-full flex-col border-r border-nexo-border bg-nexo-sidebar p-6"
           >
             <div className="flex shrink-0 items-center justify-between pb-6">
               <Wordmark size="sidebar" />
@@ -129,7 +129,7 @@ export function AppLayout() {
                 type="button"
                 aria-label={t('navigation.close')}
                 onClick={() => setMobileOpen(false)}
-                className="grid size-9 cursor-pointer place-items-center rounded-lg text-nexo-muted hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-nexo-accent"
+                className="grid size-9 cursor-pointer place-items-center rounded-lg text-nexo-muted hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
               >
                 <NavigationIcon name="close" />
               </button>

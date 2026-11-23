@@ -27,18 +27,15 @@ export function NavigationIcon({ name, className = 'size-5' }: { name: IconName;
           <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
         </>
       )}
-      {name === 'opportunities' && <path d="M6 3.5h12v17l-6-4-6 4z" />}
-      {name === 'applications' && (
+      {name === 'opportunities' && (
         <>
-          <rect x="3.5" y="7" width="17" height="13" rx="2.5" />
-          <path d="M8 7V5.5A2.5 2.5 0 0110.5 3h3A2.5 2.5 0 0116 5.5V7M3.5 11.5c5.5 2.2 11.5 2.2 17 0M12 12v2" />
+          <rect x="4" y="7" width="16" height="13" rx="2" />
+          <path d="M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M4 12h16M10 12v2h4v-2" />
         </>
       )}
+      {name === 'applications' && <path d="M20 4 4 10l7 3 3 7 6-16ZM11 13l9-9" />}
       {name === 'resumes' && (
-        <>
-          <rect x="3.5" y="7.5" width="13" height="13" rx="2" />
-          <path d="M7.5 7.5v-2a2 2 0 012-2h9a2 2 0 012 2v9a2 2 0 01-2 2h-2" />
-        </>
+        <path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5ZM14 3v5h5M9 12h6M9 16h6" />
       )}
       {name === 'signOut' && <path d="M10 4.5H6.5A2.5 2.5 0 004 7v10a2.5 2.5 0 002.5 2.5H10M14 8.5l4 3.5-4 3.5M8.5 12H18" />}
       {name === 'collapse' && <path d="M13 7l-5 5 5 5M18 6v12" />}

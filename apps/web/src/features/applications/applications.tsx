@@ -5,31 +5,31 @@ import { listApplications, type Application, type ApplicationStatus } from './ap
 const statusPresentation = {
   AWAITING_RESPONSE: {
     group: 'open',
-    badge: 'border-nexo-border/60 bg-nexo-bg/40 text-nexo-muted',
+    badge: 'bg-nexo-surface-muted font-medium text-nexo-muted',
   },
   IN_PROGRESS: {
     group: 'open',
-    badge: 'border-nexo-accent/30 bg-nexo-accent/10 text-nexo-accent',
+    badge: 'bg-nexo-surface-muted font-medium text-nexo-muted',
   },
   OFFER_RECEIVED: {
     group: 'offers',
-    badge: 'border-nexo-positive/20 bg-nexo-positive/5 text-nexo-positive',
+    badge: 'bg-nexo-success-soft font-medium text-nexo-success',
   },
   HIRED: {
     group: 'closed',
-    badge: 'border-nexo-success/40 bg-nexo-success/15 text-nexo-success',
+    badge: 'bg-nexo-success-soft font-medium text-nexo-success',
   },
   REJECTED: {
     group: 'closed',
-    badge: 'border-nexo-error/30 bg-nexo-error/10 text-nexo-error',
+    badge: 'border border-nexo-border/60 font-normal text-nexo-inactive',
   },
   WITHDRAWN: {
     group: 'closed',
-    badge: 'border-nexo-error/30 bg-nexo-error/10 text-nexo-error',
+    badge: 'border border-nexo-border/60 font-normal text-nexo-inactive',
   },
   NO_RESPONSE: {
     group: 'closed',
-    badge: 'border-nexo-warning/30 bg-nexo-warning/10 text-nexo-warning',
+    badge: 'border border-nexo-border/60 font-normal text-nexo-inactive',
   },
 } satisfies Record<ApplicationStatus, { group: 'open' | 'offers' | 'closed'; badge: string }>
 
@@ -48,7 +48,7 @@ export function Applications() {
     {
       key: 'offers',
       count: applications.filter((application) => statusPresentation[application.status].group === 'offers').length,
-      marker: 'bg-nexo-positive',
+      marker: 'bg-nexo-success',
     },
     {
       key: 'closed',
@@ -80,15 +80,15 @@ export function Applications() {
 
   return (
     <>
-      <header className="mb-8">
-        <h1 id="applications-title" className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+      <header className="mb-8 min-w-0 wrap-anywhere">
+        <h1 id="applications-title" className="font-display text-2xl font-normal tracking-normal sm:text-3xl">
           {t('navigation.applications')}
         </h1>
         <p className="mt-1 text-sm leading-relaxed text-nexo-muted">{t('applications.description')}</p>
       </header>
 
       {status === 'ready' && (
-        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="mb-6 grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
           {indicators.map((indicator) => (
             <article
               key={indicator.key}
@@ -97,11 +97,11 @@ export function Applications() {
             >
               <div className="flex items-center gap-2">
                 <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${indicator.marker}`} />
-                <h2 id={`applications-summary-${indicator.key}`} className="font-sans text-xs font-medium text-nexo-muted sm:text-sm">
+                <h2 id={`applications-summary-${indicator.key}`} className="min-w-0 wrap-anywhere font-sans text-xs font-medium text-nexo-muted sm:text-sm">
                   {t(`applications.summary.${indicator.key}`)}
                 </h2>
               </div>
-              <p className="mt-3 font-display text-2xl font-bold tabular-nums">{indicator.count}</p>
+              <p className="mt-3 font-display text-2xl font-normal tabular-nums">{indicator.count}</p>
             </article>
           ))}
         </div>
@@ -117,7 +117,7 @@ export function Applications() {
               setStatus('loading')
               setAttempt((current) => current + 1)
             }}
-            className="mt-3 cursor-pointer rounded-sm text-sm font-semibold text-nexo-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent"
+            className="mt-3 cursor-pointer rounded-sm text-sm font-semibold text-nexo-action hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
           >
             {t('applications.retry')}
           </button>
@@ -126,7 +126,7 @@ export function Applications() {
 
       {status === 'ready' && applications.length === 0 && (
         <div className="rounded-2xl border border-dashed border-nexo-border/50 bg-nexo-surface/30 px-6 py-16 text-center sm:py-20">
-          <h2 className="font-display text-lg font-bold sm:text-xl">{t('applications.empty')}</h2>
+          <h2 className="font-display text-lg font-normal sm:text-xl">{t('applications.empty')}</h2>
           <p className="mt-2 text-sm leading-relaxed text-nexo-muted">{t('applications.emptyDescription')}</p>
         </div>
       )}
@@ -136,7 +136,7 @@ export function Applications() {
           role="region"
           aria-label={t('applications.list')}
           tabIndex={0}
-          className="min-w-0 overflow-x-auto rounded-xl border border-nexo-border/60 bg-nexo-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent"
+          className="w-full min-w-0 max-w-full overflow-x-auto rounded-xl border border-nexo-border/60 bg-nexo-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
         >
           <table aria-labelledby="applications-title" className="w-full text-left text-sm">
             <thead className="border-b border-nexo-border/60 bg-nexo-bg/30 text-nexo-muted">
@@ -155,19 +155,31 @@ export function Applications() {
                       {application.company}
                       <span className="sm:hidden">
                         {application.company && <span aria-hidden="true"> • </span>}
-                        <time dateTime={application.appliedAt}>
+                        <time className="font-mono" dateTime={application.appliedAt}>
                           {dateFormat.format(new Date(`${application.appliedAt}T00:00:00Z`))}
                         </time>
                       </span>
                     </p>
                   </td>
                   <td className="px-4 py-3.5 sm:px-6 sm:py-4">
-                    <span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium ${statusPresentation[application.status].badge}`}>
+                    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs ${statusPresentation[application.status].badge}`}>
+                      {application.status === 'HIRED' && (
+                        <svg
+                          className="size-3.5 shrink-0 fill-none stroke-current"
+                          viewBox="0 0 16 16"
+                          strokeWidth="1.65"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="m3 8 3 3 7-7" />
+                        </svg>
+                      )}
                       {t(`applications.statuses.${application.status}`)}
                     </span>
                   </td>
                   <td className="hidden whitespace-nowrap px-4 py-4 text-nexo-muted tabular-nums sm:table-cell sm:px-6">
-                    <time dateTime={application.appliedAt}>
+                    <time className="font-mono" dateTime={application.appliedAt}>
                       {dateFormat.format(new Date(`${application.appliedAt}T00:00:00Z`))}
                     </time>
                   </td>

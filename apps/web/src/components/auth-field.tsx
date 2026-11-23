@@ -46,10 +46,10 @@ export function AuthField({
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : undefined}
           onChange={(event) => onChange(event.target.value)}
-          className={`h-13 w-full rounded-lg border bg-nexo-surface px-4 text-sm leading-none text-nexo-text caret-nexo-accent outline-none placeholder:text-nexo-muted/60 transition-[border-color,box-shadow,background-color] duration-150 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none ${password ? 'pr-12' : ''} ${
+          className={`h-13 w-full rounded-lg border bg-nexo-surface px-4 text-sm leading-none text-nexo-text caret-nexo-action placeholder:text-nexo-muted transition-[border-color,box-shadow,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none ${password ? 'pr-12' : ''} ${
             error
-              ? 'border-nexo-error focus-visible:border-nexo-error focus-visible:ring-3 focus-visible:ring-nexo-error/11'
-              : 'border-nexo-border enabled:hover:border-nexo-border-hover focus-visible:border-nexo-accent focus-visible:ring-3 focus-visible:ring-nexo-accent/13'
+              ? 'border-nexo-error'
+              : 'border-nexo-border-control enabled:hover:border-nexo-border-hover focus-visible:border-nexo-focus'
           }`}
         />
         {password && (
@@ -62,7 +62,7 @@ export function AuthField({
             aria-controls={id}
             aria-pressed={visible}
             onClick={() => setVisible((current) => !current)}
-            className="absolute top-1/2 right-3 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-nexo-muted transition-colors duration-150 enabled:hover:bg-nexo-text/5 enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent disabled:cursor-not-allowed motion-reduce:transition-none"
+            className="absolute top-1/2 right-3 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-nexo-muted transition-colors duration-150 enabled:hover:bg-nexo-text/5 enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed motion-reduce:transition-none"
           >
             <svg
               className="w-5 fill-none stroke-current"

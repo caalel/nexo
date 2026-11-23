@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { changeLanguage, type Language } from '../i18n'
 
 const languages = [
-  { code: 'pt-BR', name: 'Português' },
-  { code: 'en', name: 'English' },
+  { code: 'pt-BR', name: 'Português', abbreviation: 'PT' },
+  { code: 'en', name: 'English', abbreviation: 'EN' },
 ] as const
 
 export function LanguageSelector({
@@ -105,14 +105,14 @@ export function LanguageSelector({
         title={sidebar && collapsed ? t('common.languageSelector') : undefined}
         onClick={() => setOpen((current) => !current)}
         className={sidebar
-          ? `flex h-11 w-full cursor-pointer items-center rounded-xl text-sm font-medium text-nexo-muted transition-colors hover:bg-nexo-surface/40 hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent motion-reduce:transition-none ${collapsed ? 'justify-center' : 'gap-3 px-3.5'}`
-          : 'flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-nexo-border bg-nexo-bg px-3 text-xs font-medium text-nexo-muted transition-colors duration-150 hover:bg-nexo-surface hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent motion-reduce:transition-none sm:text-sm'
+          ? `flex h-11 w-full cursor-pointer items-center border-l-2 border-transparent text-sm font-medium text-nexo-muted transition-colors hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none ${collapsed ? 'justify-center' : 'gap-3 px-3.5'}`
+          : 'flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-nexo-border-control bg-nexo-bg px-3 text-xs font-medium text-nexo-muted transition-colors duration-150 hover:bg-nexo-surface hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none sm:text-sm'
         }
       >
         <svg
           className={`shrink-0 fill-none stroke-current ${sidebar ? 'size-5' : 'size-4'}`}
           viewBox="0 0 24 24"
-          strokeWidth="1.7"
+          strokeWidth="1.65"
           aria-hidden="true"
         >
           <circle cx="12" cy="12" r="8.5" />
@@ -121,6 +121,14 @@ export function LanguageSelector({
         <span className={sidebar && collapsed ? 'sr-only' : undefined}>
           {selectedLanguage?.name}
         </span>
+        {sidebar && (
+          <span
+            aria-hidden="true"
+            className={`shrink-0 font-mono text-xs ${collapsed ? 'ml-1.5' : 'ml-auto'}`}
+          >
+            {selectedLanguage?.abbreviation}
+          </span>
+        )}
         {!sidebar && (
           <svg
             className={`size-3 fill-none stroke-current stroke-2 transition-transform duration-150 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
@@ -136,7 +144,7 @@ export function LanguageSelector({
           id={menuId}
           role="menu"
           aria-label={t('common.languageMenu')}
-          className={`absolute z-50 grid gap-1 rounded-lg border border-nexo-border bg-nexo-surface p-1.5 shadow-xl shadow-nexo-bg/15 ${sidebar ? 'bottom-full left-0 mb-2 min-w-52' : 'top-full right-0 mt-2 min-w-36'}`}
+          className={`absolute z-50 grid gap-1 rounded-lg border border-nexo-border bg-nexo-surface p-1.5 shadow-sm shadow-nexo-text/15 ${sidebar ? 'bottom-full left-0 mb-2 min-w-52' : 'top-full right-0 mt-2 min-w-36'}`}
         >
           {languages.map(({ code, name }) => (
             <button
@@ -146,10 +154,10 @@ export function LanguageSelector({
               aria-checked={code === activeLanguage}
               onClick={() => void selectLanguage(code)}
               tabIndex={-1}
-              className={`flex cursor-pointer items-center justify-between gap-4 rounded-md px-3 py-2 text-left text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-nexo-accent motion-reduce:transition-none ${
+              className={`flex cursor-pointer items-center justify-between gap-4 rounded-md px-3 py-2 text-left text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none ${
                 code === activeLanguage
-                  ? 'bg-nexo-border/40 text-nexo-text'
-                  : 'text-nexo-muted hover:bg-nexo-border/25 hover:text-nexo-text'
+                  ? 'bg-nexo-surface-muted text-nexo-text'
+                  : 'text-nexo-muted hover:bg-nexo-surface-muted hover:text-nexo-text'
               }`}
             >
               <span lang={code}>{name}</span>

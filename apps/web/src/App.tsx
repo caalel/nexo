@@ -25,7 +25,7 @@ export default function App() {
           <Route path="/applications" element={<Applications />} />
           <Route
             path="/resumes"
-            element={<h1 className="font-display text-2xl font-bold">{t('navigation.resumes')}</h1>}
+            element={<h1 className="font-display text-2xl font-normal">{t('navigation.resumes')}</h1>}
           />
         </Route>
       </Route>
@@ -33,7 +33,7 @@ export default function App() {
         path="*"
         element={
           <main className="grid min-h-svh place-items-center bg-nexo-bg px-5 text-nexo-text">
-            <h1 className="font-display text-3xl font-bold">{t('notFound.title')}</h1>
+            <h1 className="font-display text-3xl font-normal">{t('notFound.title')}</h1>
           </main>
         }
       />

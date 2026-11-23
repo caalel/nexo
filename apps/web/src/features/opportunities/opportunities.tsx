@@ -91,14 +91,14 @@ export function Opportunities() {
     <>
       <header className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{t('navigation.opportunities')}</h1>
+          <h1 className="font-display text-2xl font-normal tracking-normal sm:text-3xl">{t('navigation.opportunities')}</h1>
           <p className="mt-1 text-sm leading-relaxed text-nexo-muted">{t('opportunities.description')}</p>
         </div>
         <button
           type="button"
           aria-haspopup="dialog"
           onClick={() => setCreating(true)}
-          className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-nexo-accent px-4.5 text-sm font-semibold text-nexo-bg shadow-xs transition-all hover:bg-nexo-accent-hover active:translate-y-px active:bg-nexo-accent-active focus-visible:outline-2 focus-visible:outline-nexo-text/30 motion-reduce:transition-none"
+          className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-nexo-action px-4.5 text-sm font-semibold text-nexo-on-action shadow-xs transition-all hover:bg-nexo-action-hover active:translate-y-px active:bg-nexo-action-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none"
         >
           <svg
             className="size-4 fill-none stroke-current"
@@ -126,11 +126,11 @@ export function Opportunities() {
             tabIndex={tab === value ? 0 : -1}
             onClick={() => setTab(value)}
             onKeyDown={(event) => handleTabKey(event, value)}
-            className={`relative cursor-pointer pb-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent motion-reduce:transition-none ${tab === value ? 'font-semibold text-nexo-text' : 'font-medium text-nexo-muted hover:text-nexo-text'}`}
+            className={`relative cursor-pointer pb-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none ${tab === value ? 'font-semibold text-nexo-text' : 'font-medium text-nexo-muted hover:text-nexo-text'}`}
           >
             {t(`opportunities.${value}`)}
             {status === 'ready' && (
-              <span className="ml-2 text-xs font-normal text-nexo-muted/70">
+              <span className="ml-2 text-xs font-normal text-nexo-muted">
                 ({opportunities.filter((item) => value === 'open' ? item.archivedAt === null : item.archivedAt !== null).length})
               </span>
             )}
@@ -149,7 +149,7 @@ export function Opportunities() {
               setStatus('loading')
               setAttempt((current) => current + 1)
             }}
-            className="mt-3 cursor-pointer rounded-sm text-sm font-semibold text-nexo-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent"
+            className="mt-3 cursor-pointer rounded-sm text-sm font-semibold text-nexo-action hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
           >
             {t('opportunities.retry')}
           </button>
@@ -169,7 +169,7 @@ export function Opportunities() {
             aria-labelledby={`opportunities-${value}-tab`}
             hidden={tab !== value}
             tabIndex={0}
-            className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent"
+            className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
           >
             {status === 'ready' && records.length === 0 && (
               <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-nexo-border/50 bg-nexo-surface/30 px-6 py-16 text-center sm:py-20">
@@ -190,7 +190,7 @@ export function Opportunities() {
                     </svg>
                   )}
                 </span>
-                <h2 className="font-display text-lg font-bold sm:text-xl">
+                <h2 className="font-display text-lg font-normal sm:text-xl">
                   {t(value === 'open' ? 'opportunities.emptyOpen' : 'opportunities.emptyArchived')}
                 </h2>
                 <p className="mt-2 max-w-sm text-sm leading-relaxed text-nexo-muted">
@@ -200,7 +200,7 @@ export function Opportunities() {
                   <button
                     type="button"
                     onClick={() => setCreating(true)}
-                    className="mt-6 inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-nexo-accent px-4 py-2 text-sm font-semibold text-nexo-bg transition-colors hover:bg-nexo-accent-hover active:bg-nexo-accent-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent motion-reduce:transition-none"
+                    className="mt-6 inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-nexo-action px-4 py-2 text-sm font-semibold text-nexo-on-action transition-colors hover:bg-nexo-action-hover active:bg-nexo-action-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none"
                   >
                     <svg
                       className="size-4 shrink-0 fill-none stroke-current"

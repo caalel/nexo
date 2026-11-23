@@ -18,7 +18,7 @@ export function Dashboard() {
       <section className="mb-10 sm:mb-12" aria-labelledby="overview-title">
         <h1
           id="overview-title"
-          className="mb-4 font-display text-2xl font-bold tracking-tight text-nexo-text sm:text-3xl"
+          className="mb-4 font-display text-2xl font-normal tracking-normal text-nexo-text sm:text-3xl"
         >
           {t('dashboard.overview')}
         </h1>
@@ -39,14 +39,14 @@ export function Dashboard() {
                 </span>
               </div>
 
-              <p className="my-3 font-display text-4xl leading-none font-bold tracking-tight text-nexo-text sm:my-4 sm:text-5xl">
+              <p className="my-3 font-display text-4xl leading-none font-normal tracking-normal text-nexo-text sm:my-4 sm:text-5xl">
                 —
               </p>
 
               <div>
                 <Link
                   to={`/${section}`}
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-nexo-accent transition-colors hover:text-nexo-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent motion-reduce:transition-none"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-nexo-action transition-colors hover:text-nexo-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none"
                 >
                   {t(`dashboard.${link}`)}
                   <DashboardIcon name="arrow" className="size-4" />
@@ -60,7 +60,7 @@ export function Dashboard() {
       <section className="mb-10 sm:mb-12" aria-labelledby="status-title">
         <h2
           id="status-title"
-          className="mb-4 font-display text-xl font-bold tracking-tight text-nexo-text sm:text-2xl"
+          className="mb-4 font-display text-xl font-normal tracking-normal text-nexo-text sm:text-2xl"
         >
           {t('dashboard.applicationStatus')}
         </h2>
@@ -77,7 +77,7 @@ export function Dashboard() {
                   <DashboardIcon name={status} />
                 </span>
                 <div>
-                  <p className="font-display text-2xl leading-tight font-bold text-nexo-text">—</p>
+                  <p className="font-display text-2xl leading-tight font-normal text-nexo-text">—</p>
                   <p id={`dashboard-status-${status}`} className="text-xs text-nexo-muted sm:text-sm">
                     {t(`dashboard.${status}`)}
                   </p>
@@ -92,13 +92,13 @@ export function Dashboard() {
         <div className="mb-4 flex items-center justify-between gap-4">
           <h2
             id="recent-title"
-            className="font-display text-xl font-bold tracking-tight text-nexo-text sm:text-2xl"
+            className="font-display text-xl font-normal tracking-normal text-nexo-text sm:text-2xl"
           >
             {t('dashboard.recentApplications')}
           </h2>
           <Link
             to="/applications"
-            className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-nexo-accent transition-colors hover:text-nexo-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-accent motion-reduce:transition-none"
+            className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-nexo-action transition-colors hover:text-nexo-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none"
           >
             {t('dashboard.viewAll')}
             <DashboardIcon name="arrow" className="size-4" />

@@ -1,23 +1,34 @@
 @import 'tailwindcss';
 
 @theme static {
-  --color-nexo-bg: #1D2A3B;
-  --color-nexo-surface: #283A52;
-  --color-nexo-text: #CFE1FF;
-  --color-nexo-muted: #AFC4DD;
-  --color-nexo-accent: #8FB5F0;
-  --color-nexo-border: #405672;
-  --color-nexo-error: #FFAAA8;
-  --color-nexo-positive: #9CCDC3;
-  --color-nexo-success: #86E0AC;
-  --color-nexo-warning: #F3BD87;
-  --color-nexo-border-hover: #57708F;
-  --color-nexo-accent-hover: #A2C2F3;
-  --color-nexo-accent-active: #82A9E5;
-  --shadow-nexo-button: 0 7px 20px rgb(8 16 28 / 16%);
+  --color-nexo-bg: #F7F3EA;
+  --color-nexo-sidebar: #EBE3D5;
+  --color-nexo-surface: #FCF9F2;
+  --color-nexo-surface-muted: #F0EADF;
+  --color-nexo-text: #1F1B16;
+  --color-nexo-muted: #6D6256;
+  --color-nexo-inactive: #797266;
+  --color-nexo-accent: #D4553A;
+  --color-nexo-action: #AD402B;
+  --color-nexo-action-hover: #963624;
+  --color-nexo-action-active: #7E2D1F;
+  --color-nexo-on-action: #FCF9F2;
+  --color-nexo-border: #DED5C6;
+  --color-nexo-border-control: #8A7A68;
+  --color-nexo-border-hover: #6E5D4D;
+  --color-nexo-focus: #AD402B;
+  --color-nexo-success: #4A6B2F;
+  --color-nexo-success-soft: #E8EDDD;
+  --color-nexo-error: #A83232;
+  --color-nexo-error-hover: #8E2929;
+  --color-nexo-error-soft: #F7E7E3;
+  --color-nexo-warning: #7A551C;
+  --color-nexo-warning-soft: #F4EBD7;
+  --color-nexo-overlay: rgb(31 27 22 / 40%);
   --animate-enter: enter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  --font-sans: 'Inter', sans-serif;
-  --font-display: 'Manrope', sans-serif;
+  --font-sans: Arial, Helvetica, sans-serif;
+  --font-display: Georgia, 'Times New Roman', serif;
+  --font-mono: 'Courier New', Courier, monospace;
 }
 
 @keyframes enter {
@@ -33,7 +44,7 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
+    color-scheme: light;
     color: var(--color-nexo-text);
     background: var(--color-nexo-bg);
     font-synthesis: none;
@@ -43,16 +54,7 @@
   }
 
   body {
-    min-width: 320px;
+    font-family: var(--font-sans);
     min-height: 100svh;
-  }
-
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    font-family: var(--font-display);
   }
 }
