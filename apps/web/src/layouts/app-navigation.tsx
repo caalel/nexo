@@ -27,7 +27,7 @@ export function AppNavigation({
           <NavLink
             key={section}
             to={`/${section}`}
-            end
+            end={section !== 'applications'}
             title={collapsed ? t(`navigation.${section}`) : undefined}
             aria-label={t(`navigation.${section}`)}
             onClick={onNavigate}

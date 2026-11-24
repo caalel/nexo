@@ -23,6 +23,16 @@
     "viewAll": "Ver todas",
     "emptyApplications": "Nenhuma candidatura para exibir."
   },
+  "applicationDetails": {
+    "back": "Voltar para Candidaturas",
+    "currentStatus": "Status atual",
+    "information": "Informações",
+    "history": "Histórico",
+    "updatedAt": "Última atualização",
+    "notProvided": "Não informado",
+    "notFound": "Candidatura não encontrada",
+    "loadFailed": "Não foi possível carregar a candidatura. Tente novamente."
+  },
   "applications": {
     "opportunity": "Oportunidade",
     "noOpportunity": "Nenhuma oportunidade",

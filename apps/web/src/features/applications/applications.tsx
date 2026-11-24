@@ -1,40 +1,14 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { listApplications, type Application, type ApplicationStatus } from './applications-api'
+import { listApplications, type Application } from './applications-api'
+import { ApplicationStatusBadge } from './application-status-badge'
+import { statusPresentation } from './application-status'
+import { ApplicationJobLink } from './application-job-link'
+import { formatApplicationDate } from './application-date'
 import { CreateApplicationDialog } from './create-application-dialog'
 import { ApplicationOpportunityActions } from '../opportunities/application-opportunity-actions'
 import type { Opportunity } from '../opportunities/opportunities-api'
-
-const statusPresentation = {
-  AWAITING_RESPONSE: {
-    group: 'open',
-    badge: 'bg-nexo-surface-muted font-medium text-nexo-muted',
-  },
-  IN_PROGRESS: {
-    group: 'open',
-    badge: 'bg-nexo-surface-muted font-medium text-nexo-muted',
-  },
-  OFFER_RECEIVED: {
-    group: 'offers',
-    badge: 'bg-nexo-success-soft font-medium text-nexo-success',
-  },
-  HIRED: {
-    group: 'closed',
-    badge: 'bg-nexo-success-soft font-medium text-nexo-success',
-  },
-  REJECTED: {
-    group: 'closed',
-    badge: 'border border-nexo-border/60 font-normal text-nexo-inactive',
-  },
-  WITHDRAWN: {
-    group: 'closed',
-    badge: 'border border-nexo-border/60 font-normal text-nexo-inactive',
-  },
-  NO_RESPONSE: {
-    group: 'closed',
-    badge: 'border border-nexo-border/60 font-normal text-nexo-inactive',
-  },
-} satisfies Record<ApplicationStatus, { group: 'open' | 'offers' | 'closed'; badge: string }>
 
 export function Applications() {
   const { t, i18n } = useTranslation()
@@ -61,10 +35,6 @@ export function Applications() {
       marker: 'border border-nexo-muted',
     },
   ] as const
-  const dateFormat = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-    dateStyle: 'short',
-    timeZone: 'UTC',
-  })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -189,58 +159,41 @@ export function Applications() {
               {applications.map((application) => (
                 <tr key={application.id}>
                   <td className="px-4 py-3.5 sm:px-6 sm:py-4">
-                    <p className="wrap-anywhere font-semibold">{application.title}</p>
+                    <Link
+                      to={`/applications/${encodeURIComponent(application.id)}`}
+                      className="group rounded-sm font-semibold wrap-anywhere text-nexo-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
+                    >
+                      <span className="group-hover:underline">{application.title}</span>
+                      <svg
+                        className="ml-1 inline-block size-3.5 fill-none stroke-current align-middle"
+                        viewBox="0 0 24 24"
+                        strokeWidth="1.65"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="m9 5 7 7-7 7" />
+                      </svg>
+                    </Link>
                     <p className="mt-1 wrap-anywhere text-xs text-nexo-muted">
                       {application.company}
                       <span className="sm:hidden">
                         {application.company && <span aria-hidden="true"> • </span>}
                         <time className="font-mono" dateTime={application.appliedAt}>
-                          {dateFormat.format(new Date(`${application.appliedAt}T00:00:00Z`))}
+                          {formatApplicationDate(application.appliedAt, i18n.resolvedLanguage)}
                         </time>
                       </span>
                     </p>
                     {application.url && (
-                      <a
-                        href={application.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={t('applications.openLink', { domain: new URL(application.url).hostname })}
-                        className="mt-1.5 inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-sm text-xs font-medium text-nexo-muted transition-colors hover:text-nexo-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none"
-                      >
-                        <svg
-                          className="size-3.5 shrink-0 fill-none stroke-current"
-                          viewBox="0 0 24 24"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          aria-hidden="true"
-                        >
-                          <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3" />
-                        </svg>
-                        <span className="min-w-0 wrap-anywhere">{new URL(application.url).hostname}</span>
-                      </a>
+                      <ApplicationJobLink url={application.url} />
                     )}
                   </td>
                   <td className="px-4 py-3.5 sm:px-6 sm:py-4">
-                    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs ${statusPresentation[application.status].badge}`}>
-                      {application.status === 'HIRED' && (
-                        <svg
-                          className="size-3.5 shrink-0 fill-none stroke-current"
-                          viewBox="0 0 16 16"
-                          strokeWidth="1.65"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          aria-hidden="true"
-                        >
-                          <path d="m3 8 3 3 7-7" />
-                        </svg>
-                      )}
-                      {t(`applications.statuses.${application.status}`)}
-                    </span>
+                    <ApplicationStatusBadge status={application.status} />
                   </td>
                   <td className="hidden whitespace-nowrap px-4 py-4 text-nexo-muted tabular-nums sm:table-cell sm:px-6">
                     <time className="font-mono" dateTime={application.appliedAt}>
-                      {dateFormat.format(new Date(`${application.appliedAt}T00:00:00Z`))}
+                      {formatApplicationDate(application.appliedAt, i18n.resolvedLanguage)}
                     </time>
                   </td>
                 </tr>

@@ -23,6 +23,16 @@
     "viewAll": "View all",
     "emptyApplications": "No applications to display."
   },
+  "applicationDetails": {
+    "back": "Back to applications",
+    "currentStatus": "Current status",
+    "information": "Information",
+    "history": "History",
+    "updatedAt": "Last updated",
+    "notProvided": "Not provided",
+    "notFound": "Application not found",
+    "loadFailed": "Could not load the application. Please try again."
+  },
   "applications": {
     "opportunity": "Opportunity",
     "noOpportunity": "No opportunity",

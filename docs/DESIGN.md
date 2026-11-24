@@ -172,6 +172,10 @@ These are informational labels, not disabled controls. Preserve status translati
 
 Badges use `rounded-full px-2.5 py-1 text-xs`, aligned icon/text with `gap-1.5`. Do not apply the inactive appearance to a hire just because it belongs to the closed group. Rejection/withdrawal are domain outcomes rather than system errors.
 
+Share semantic color definitions and status translations, not complete component styles. In `application-status.ts`, `statusPresentation` maps each status to its summary group and semantic tone (`neutral`, `positive`, or `inactive`); `statusColors` defines only background and text colors for those tones. Summary grouping remains independent of tone: hiring is closed and positive. Each component owns its border, font weight, spacing, shape, and markup.
+
+The application list keeps the compact capsule treatment in `ApplicationStatusBadge`: inactive badges have no fill, use `border-nexo-border/60`, and retain normal weight; other badges use their tone's background and medium weight. The detail page uses the separate `ApplicationStatusIndicator`: `rounded-md`, `px-3 py-2 text-sm`, `gap-2`, a subtle structural border, and a `size-1.5` circular marker before the label. It uses its tone's background and text colors directly, including `surface` behind `inactive` text to preserve its approved contrast. Detail borders use `border-nexo-border/60` with normal weight for inactive tones, or `border-nexo-border` with medium weight otherwise; never apply both border colors to the same element. The marker inherits the status text color and is decorative (`aria-hidden="true"`); all statuses use it, including hiring, without the list's check icon. Detail labels may wrap within the available width. This indicator is informational: no chevron, button/select semantics, tab stop, hover action, or dropdown. Its quiet border does not need to identify an interactive control.
+
 ### Tables and indicators
 
 The application table uses a full-width, shrinkable, max-width-constrained overflow region. Allow horizontal scrolling there only when intrinsic table content needs it; never make the whole page scroll sideways. Keep table semantics, named region, keyboard focus, headers, soft horizontal separators, and comfortable cell padding (`px-4`, `sm:px-6`, row padding around 12-16px).
@@ -179,6 +183,8 @@ The application table uses a full-width, shrinkable, max-width-constrained overf
 Below `sm`, the date is shown under the company instead of in a separate column. Badges keep their labels on one line; titles/company content can wrap anywhere. Application indicators use two grid columns and four at `lg`, shrinkable cards, wrapping labels, and display numerals. Dashboard counts currently show dashes; do not invent real data or sample totals.
 
 When an application has a job URL, its first table cell shows a hostname link below the company/date metadata. It follows the opportunity link treatment: external-link icon, muted text with action-colored hover, visible keyboard focus, and a localized accessible name announcing a new tab. The full URL is preserved in the destination with `target="_blank"` and `rel="noopener noreferrer"`. Long hostnames can wrap without adding a table column.
+
+Record-title links to internal detail pages use `text-nexo-action` in their default state and retain the title's font weight. The application list implements this pattern with a `size-3.5` Chevron Right immediately after the title, inside the same link and inheriting its color. Hide the decorative SVG with `aria-hidden="true"`, underline only the title on link hover, and retain the standard keyboard focus outline. Keep the title in normal inline flow with `wrap-anywhere` so long content can wrap without widening the page. Guidance for new internal record-title links: reuse this treatment; external job links retain their distinct muted text, external-link icon, and new-tab behavior.
 
 ### Cards and empty views
 

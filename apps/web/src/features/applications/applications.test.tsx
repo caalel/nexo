@@ -194,12 +194,15 @@ it('loads applications with session cookies and displays the table in API order'
   for (const date of secondRowDates) {
     expect(date.getAttribute('datetime')).toBe('2020-02-29')
   }
-  const link = within(rows[0]).getByRole('link')
+  const titleLink = within(rows[0]).getByRole('link', { name: application.title })
+  expect(titleLink.getAttribute('href')).toBe(`/applications/${application.id}`)
+  expect(titleLink.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+  const link = within(rows[0]).getByRole('link', { name: i18n.t('applications.openLink', { domain: 'example.com' }) })
   expect(link.getAttribute('href')).toBe(application.url)
   expect(link.getAttribute('target')).toBe('_blank')
   expect(link.getAttribute('rel')).toBe('noopener noreferrer')
   expect(link.textContent).toBe('example.com')
-  expect(within(rows[1]).queryByRole('link')).toBeNull()
+  expect(within(rows[1]).getByRole('link', { name: 'API engineer' }).getAttribute('href')).toBe('/applications/application-2')
   expect(within(table).queryByRole('button')).toBeNull()
   expect(screen.queryByRole('status')).toBeNull()
   expect(fetch).toHaveBeenCalledTimes(1)
@@ -231,6 +234,9 @@ it.each([
   expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
 
   screen.getByRole('region', { name: i18n.t('applications.list') }).focus()
+  await user.tab()
+
+  expect(document.activeElement).toBe(within(table).getByRole('link', { name: application.title }))
   await user.tab()
 
   expect(document.activeElement).toBe(link)

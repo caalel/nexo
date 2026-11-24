@@ -55,3 +55,21 @@ export async function listApplications(signal: AbortSignal): Promise<Application
 
   return response.json()
 }
+
+export async function getApplication(id: string, signal: AbortSignal): Promise<Application | null> {
+  const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}`, import.meta.env.VITE_API_URL), {
+    method: 'GET',
+    credentials: 'include',
+    signal,
+  })
+
+  if (response.status === 404) {
+    return null
+  }
+
+  if (!response.ok) {
+    throw new Error('Could not load application')
+  }
+
+  return response.json()
+}
