@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-dev/
 apps/api/src/generated/prisma/
 coverage/
 *.tsbuildinfo
