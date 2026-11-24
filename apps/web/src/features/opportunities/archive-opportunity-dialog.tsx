@@ -5,16 +5,17 @@ import { archiveOpportunity, type Opportunity } from './opportunities-api'
 
 interface ArchiveOpportunityDialogProps {
   opportunity: Opportunity
+  defaultReason?: string
   onClose: () => void
   onArchived: () => void
 }
 
-export function ArchiveOpportunityDialog({ opportunity, onClose, onArchived }: ArchiveOpportunityDialogProps) {
+export function ArchiveOpportunityDialog({ opportunity, defaultReason = '', onClose, onArchived }: ArchiveOpportunityDialogProps) {
   const { t } = useTranslation()
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const reasonId = useId()
-  const [reason, setReason] = useState('')
+  const [reason, setReason] = useState(defaultReason)
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
   const submitting = useRef(false)

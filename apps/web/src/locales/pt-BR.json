@@ -26,7 +26,7 @@
   "applications": {
     "new": "Nova candidatura",
     "createFirst": "Cadastrar primeira candidatura",
-    "createDescription": "Registre uma vaga à qual você se candidatou. O status inicial será Aguardando retorno.",
+    "createDescription": "Registre uma vaga à qual você se candidatou. O status inicial será “Aguardando retorno”.",
     "title": "Título da vaga",
     "company": "Empresa",
     "url": "Link da vaga",
@@ -79,6 +79,11 @@
     }
   },
   "opportunities": {
+    "registerApplication": "Registrar candidatura",
+    "applicationCreated": "Candidatura registrada",
+    "applicationCreatedDescription": "Sua candidatura foi salva. O que deseja fazer com a oportunidade “{{title}}”?",
+    "applicationArchiveReason": "Candidatura realizada",
+    "keep": "Manter oportunidade",
     "description": "Gerencie vagas de interesse que você encontrou antes de se candidatar.",
     "createDescription": "Cadastre uma vaga de interesse para acompanhar ou se candidatar depois.",
     "new": "Nova oportunidade",

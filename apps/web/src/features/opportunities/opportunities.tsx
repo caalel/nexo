@@ -1,6 +1,8 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavigationIcon } from '../../layouts/navigation-icon'
+import { CreateApplicationDialog } from '../applications/create-application-dialog'
+import { ApplicationOpportunityDialog } from './application-opportunity-dialog'
 import { CreateOpportunityDialog } from './create-opportunity-dialog'
 import { ArchiveOpportunityDialog } from './archive-opportunity-dialog'
 import { DeleteOpportunityDialog } from './delete-opportunity-dialog'
@@ -21,6 +23,9 @@ export function Opportunities() {
   const [archiveTarget, setArchiveTarget] = useState<Opportunity | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Opportunity | null>(null)
   const [editTarget, setEditTarget] = useState<Opportunity | null>(null)
+  const [applicationTarget, setApplicationTarget] = useState<Opportunity | null>(null)
+  const [createdApplicationTarget, setCreatedApplicationTarget] = useState<Opportunity | null>(null)
+  const [applicationArchiveReason, setApplicationArchiveReason] = useState<string | undefined>()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -225,6 +230,7 @@ export function Opportunities() {
                   onDelete={setDeleteTarget}
                   onEdit={setEditTarget}
                   onReopened={reopened}
+                  onRegisterApplication={setApplicationTarget}
                 />
               ))}
             </div>
@@ -233,11 +239,44 @@ export function Opportunities() {
       })}
 
       <CreateOpportunityDialog open={creating} onClose={() => setCreating(false)} onCreated={created} />
+      {applicationTarget && (
+        <CreateApplicationDialog
+          open
+          opportunity={applicationTarget}
+          onClose={() => setApplicationTarget(null)}
+          onCreated={() => {
+            setCreatedApplicationTarget(applicationTarget)
+            setApplicationTarget(null)
+          }}
+        />
+      )}
+      {createdApplicationTarget && (
+        <ApplicationOpportunityDialog
+          opportunity={createdApplicationTarget}
+          onClose={() => setCreatedApplicationTarget(null)}
+          onArchive={() => {
+            setApplicationArchiveReason(t('opportunities.applicationArchiveReason'))
+            setArchiveTarget(createdApplicationTarget)
+            setCreatedApplicationTarget(null)
+          }}
+          onDelete={() => {
+            setDeleteTarget(createdApplicationTarget)
+            setCreatedApplicationTarget(null)
+          }}
+        />
+      )}
       {archiveTarget && (
         <ArchiveOpportunityDialog
           opportunity={archiveTarget}
-          onClose={() => setArchiveTarget(null)}
-          onArchived={archived}
+          defaultReason={applicationArchiveReason}
+          onClose={() => {
+            setArchiveTarget(null)
+            setApplicationArchiveReason(undefined)
+          }}
+          onArchived={() => {
+            archived()
+            setApplicationArchiveReason(undefined)
+          }}
         />
       )}
       {deleteTarget && (

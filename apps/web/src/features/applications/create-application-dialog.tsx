@@ -11,6 +11,11 @@ type Errors = Partial<Record<Field | 'form', ErrorKey>>
 
 interface CreateApplicationDialogProps {
   open: boolean
+  opportunity?: {
+    title: string
+    company: string | null
+    url: string | null
+  }
   onClose: () => void
   onCreated: (application: Application) => void
 }
@@ -40,11 +45,14 @@ function defaultValues() {
   }
 }
 
-export function CreateApplicationDialog({ open, onClose, onCreated }: CreateApplicationDialogProps) {
+export function CreateApplicationDialog({ open, opportunity, onClose, onCreated }: CreateApplicationDialogProps) {
   const { t } = useTranslation()
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
-  const [values, setValues] = useState(defaultValues)
+  const [values, setValues] = useState(() => ({
+    ...defaultValues(),
+    ...(opportunity && { title: opportunity.title, company: opportunity.company ?? '', url: opportunity.url ?? '' }),
+  }))
   const [timeZones] = useState(() => {
     const available = Intl.supportedValuesOf('timeZone')
     const detected = Intl.DateTimeFormat().resolvedOptions().timeZone

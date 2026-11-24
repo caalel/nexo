@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from '../../App'
 import { i18n } from '../../i18n'
+import type { CreateApplicationInput } from '../applications/applications-api'
 
 vi.mock('../../lib/auth-client', () => ({
   authClient: {
@@ -30,6 +31,164 @@ const archived = {
   url: null,
   archivedAt: '2026-01-03T12:00:00.000Z',
 }
+
+async function startApplication() {
+  fetch.mockResolvedValueOnce(Response.json([opportunity, archived]))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await user.click(await screen.findByRole('button', { name: i18n.t('opportunities.registerApplication') }))
+  return user
+}
+
+async function saveApplication(user: ReturnType<typeof userEvent.setup>) {
+  fetch.mockResolvedValueOnce(Response.json({ id: 'application-1', status: 'AWAITING_RESPONSE' }, { status: 201 }))
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.save') }))
+  return screen.getByRole('dialog', { name: i18n.t('opportunities.applicationCreated') })
+}
+
+it.each(['pt-BR', 'en'])('prefills editable application fields and preserves date and zone defaults in %s', async (language) => {
+  await i18n.changeLanguage(language)
+  const user = await startApplication()
+  const field = (name: keyof CreateApplicationInput) => within(screen.getByRole('dialog')).getByLabelText<HTMLInputElement>(i18n.t(`applications.${name}`))
+  expect(field('title').value).toBe(opportunity.title)
+  expect(field('company').value).toBe(opportunity.company)
+  expect(field('url').value).toBe(opportunity.url)
+  const appliedAt = field('appliedAt').value
+  const timeZone = field('timeZone').value
+  expect(appliedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  expect(timeZone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone)
+
+  const editedValues = {
+    title: 'Edited role',
+    company: 'Edited company',
+    url: 'https://edited.example/job',
+    appliedAt: '2020-01-02',
+    timeZone: 'Europe/London',
+  }
+  for (const name of Object.keys(editedValues) as (keyof CreateApplicationInput)[]) {
+    fireEvent.change(field(name), { target: { value: editedValues[name] } })
+  }
+  const dialog = await saveApplication(user)
+
+  expect(new URL(fetch.mock.calls[1][0]).pathname).toBe('/applications')
+  expect(fetch.mock.calls[1][1]).toMatchObject({ method: 'POST', credentials: 'include' })
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual(editedValues)
+  expect(within(dialog).getByRole('button', { name: i18n.t('opportunities.archive') })).toBeDefined()
+  expect(within(dialog).getByRole('button', { name: i18n.t('opportunities.delete') })).toBeDefined()
+  expect(within(dialog).getByRole('button', { name: i18n.t('opportunities.keep') })).toBeDefined()
+})
+
+it.each(['keep', 'close', 'escape'] as const)('leaves the opportunity unchanged after choosing %s', async (choice) => {
+  const user = await startApplication()
+  const dialog = await saveApplication(user)
+
+  if (choice === 'escape') {
+    fireEvent(dialog, new Event('cancel', { cancelable: true }))
+  } else {
+    await user.click(within(dialog).getByRole('button', { name: i18n.t(`opportunities.${choice}`) }))
+  }
+
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(screen.getByRole('heading', { name: opportunity.title })).toBeDefined()
+})
+
+it('cancels creation and starts a fresh prefilled draft without mutating the opportunity', async () => {
+  const user = await startApplication()
+  fireEvent.change(within(screen.getByRole('dialog')).getByLabelText(i18n.t('applications.title')), { target: { value: 'Unsaved edit' } })
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.cancel') }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(fetch).toHaveBeenCalledTimes(1)
+
+  await user.click(screen.getByRole('button', { name: i18n.t('opportunities.registerApplication') }))
+  expect(within(screen.getByRole('dialog')).getByLabelText<HTMLInputElement>(i18n.t('applications.title')).value).toBe(opportunity.title)
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.cancel') }))
+  await user.click(screen.getByRole('tab', { name: i18n.t('opportunities.archived') }))
+  expect(screen.queryByRole('button', { name: i18n.t('opportunities.registerApplication') })).toBeNull()
+})
+
+it('validates before submission and offers cleanup only after a successful retry', async () => {
+  const user = await startApplication()
+  fireEvent.change(within(screen.getByRole('dialog')).getByLabelText(i18n.t('applications.title')), { target: { value: '' } })
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.save') }))
+  expect(screen.getByRole('alert').textContent).toBe(i18n.t('applications.errors.titleRequired'))
+  expect(fetch).toHaveBeenCalledTimes(1)
+  fireEvent.change(within(screen.getByRole('dialog')).getByLabelText(i18n.t('applications.title')), { target: { value: 'Retry role' } })
+  fetch.mockResolvedValueOnce(new Response(null, { status: 500 }))
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.save') }))
+  expect(screen.getByRole('alert').textContent).toBe(i18n.t('applications.errors.createFailed'))
+  expect(screen.queryByRole('dialog', { name: i18n.t('opportunities.applicationCreated') })).toBeNull()
+  expect(within(screen.getByRole('dialog')).getByLabelText<HTMLInputElement>(i18n.t('applications.title')).value).toBe('Retry role')
+
+  await saveApplication(user)
+  expect(fetch).toHaveBeenCalledTimes(3)
+})
+
+it('blocks duplicate creation and dismissal while pending, then offers opportunity cleanup', async () => {
+  const user = await startApplication()
+  let complete!: (response: Response) => void
+  fetch.mockReturnValueOnce(new Promise<Response>((resolve) => { complete = resolve }))
+  const dialog = screen.getByRole('dialog')
+  const form = within(dialog).getByRole('form')
+
+  fireEvent.submit(form)
+  fireEvent.submit(form)
+  const cancellation = new Event('cancel', { cancelable: true })
+  fireEvent(dialog, cancellation)
+
+  expect(cancellation.defaultPrevented).toBe(true)
+  expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: i18n.t('applications.cancel') }).disabled).toBe(true)
+  expect(screen.queryByRole('dialog', { name: i18n.t('opportunities.applicationCreated') })).toBeNull()
+  expect(fetch).toHaveBeenCalledTimes(2)
+
+  await act(async () => complete(Response.json({ id: 'application-1' }, { status: 201 })))
+  await user.click(screen.getByRole('button', { name: i18n.t('opportunities.keep') }))
+
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.body.style.overflow).toBe('')
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+
+it.each(['archive', 'delete'] as const)('reuses %s confirmation, retries failure without another application and refreshes the list', async (action) => {
+  const user = await startApplication()
+  const dialog = await saveApplication(user)
+  await user.click(within(dialog).getByRole('button', { name: i18n.t(`opportunities.${action}`) }))
+  expect(fetch).toHaveBeenCalledTimes(2)
+
+  if (action === 'archive') {
+    const reason = screen.getByRole<HTMLTextAreaElement>('textbox', { name: i18n.t('opportunities.archiveReason') })
+    expect(reason.value).toBe(i18n.t('opportunities.applicationArchiveReason'))
+    fireEvent.change(reason, { target: { value: 'Custom reason' } })
+  } else {
+    expect(screen.getByText(i18n.t('opportunities.deleteDescription', { title: opportunity.title }))).toBeDefined()
+  }
+  fetch.mockResolvedValueOnce(new Response(null, { status: 500 }))
+  await user.click(screen.getByRole('button', { name: i18n.t(`opportunities.${action}`) }))
+  expect(screen.getByRole('alert').textContent).toBe(i18n.t(`opportunities.errors.${action}Failed`))
+  fetch.mockResolvedValueOnce(action === 'archive' ? Response.json({ ...opportunity, archivedAt: archived.archivedAt }) : new Response(null, { status: 204 }))
+  fetch.mockResolvedValueOnce(Response.json([]))
+
+  await user.click(screen.getByRole('button', { name: i18n.t(`opportunities.${action}`) }))
+
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(await screen.findByText(i18n.t('opportunities.emptyOpen'))).toBeDefined()
+  expect(fetch.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(1)
+  expect(fetch.mock.calls[3][1]).toMatchObject({ method: action === 'archive' ? 'PATCH' : 'DELETE', credentials: 'include' })
+  if (action === 'archive') {
+    expect(JSON.parse(fetch.mock.calls[3][1].body)).toEqual({ archiveReason: 'Custom reason' })
+  }
+})
+
+it.each(['archive', 'delete'] as const)('cancels the subsequent %s flow without changing the opportunity', async (action) => {
+  const user = await startApplication()
+  const dialog = await saveApplication(user)
+  await user.click(within(dialog).getByRole('button', { name: i18n.t(`opportunities.${action}`) }))
+  await user.click(screen.getByRole('button', { name: i18n.t('opportunities.cancel') }))
+
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(screen.getByRole('heading', { name: opportunity.title })).toBeDefined()
+})
 
 beforeEach(async () => {
   fetch.mockReset().mockImplementation(async () => Response.json([]))

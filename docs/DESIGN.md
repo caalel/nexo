@@ -148,6 +148,8 @@ Create, edit, archive, and delete opportunity dialogs share the same visual stru
 4. Content uses existing forms and `gap-4`, with inline field/request errors.
 5. Footer uses `gap-3 pt-2`, stacked in `flex-col-reverse` on small screens and right-aligned in a row at `sm`. This puts the primary action above Cancel on mobile while preserving existing DOM/tab order.
 
+The post-creation action dialog uses the same shell and header, with full-width buttons stacked in `flex-col gap-3 pt-2` at all breakpoints. Place the filled primary action first, followed by outlined alternatives. The destructive alternative uses `text-nexo-error` without a destructive fill.
+
 Keep title/description associations, native modal opening, body scroll restoration, pending close guards, and existing callbacks. Do not replace native dialog behavior or silently alter which actions are blocked while pending. Browser-based focus containment/restoration and mobile keyboard behavior require manual validation; jsdom tests model modal visibility rather than a complete native layout/focus engine.
 
 ## 7. Content components and feedback
@@ -179,6 +181,8 @@ When an application has a job URL, its first table cell shows a hostname link be
 ### Cards and empty views
 
 Current application/opportunity cards use `rounded-xl`; dashboard cards and empty-state containers use `rounded-2xl`. Their surfaces are quiet, structural borders commonly use token opacity, and ordinary content cards have no heavy shadows. Opportunity card titles and outlines stay neutral on hover; hover feedback belongs to the separately named links and actions. Dashboard and empty-opportunity icons are neutral glyphs without additional bordered boxes.
+
+Open and archived opportunity cards share a header with wrapping title, company, and URL on the left and compact record actions on the right. A `my-3 border-nexo-border/30` separator precedes a `text-xs` footer: the creation/archive date is on the left and the contextual textual button is on the right. Footer items wrap when space is limited, keeping the action right-aligned. “Register application” and “View reason” use `font-medium text-nexo-action`, an underline on hover, and the standard visible focus outline, with no fill or visible border. Long content may wrap without pushing the compact header actions outside the card.
 
 Existing empty views use localized explanatory text, generous whitespace, and sometimes dashed outlines. Guidance for new cards/empty views: prefer `rounded-xl`, a single subtle outline, and only the icon or action that helps the user; do not multiply decorative containers. Do not redraw existing page composition during unrelated control work.
 

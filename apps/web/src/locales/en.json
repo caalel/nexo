@@ -26,7 +26,7 @@
   "applications": {
     "new": "New application",
     "createFirst": "Create your first application",
-    "createDescription": "Record a job you have applied for. The initial status will be Awaiting response.",
+    "createDescription": "Record a job you have applied for. The initial status will be “Awaiting response”.",
     "title": "Job title",
     "company": "Company",
     "url": "Job link",
@@ -79,6 +79,11 @@
     }
   },
   "opportunities": {
+    "registerApplication": "Register application",
+    "applicationCreated": "Application created",
+    "applicationCreatedDescription": "Your application was saved. What would you like to do with the opportunity “{{title}}”?",
+    "applicationArchiveReason": "Application submitted",
+    "keep": "Keep opportunity",
     "description": "Manage jobs you're interested in before applying.",
     "createDescription": "Add a job you're interested in to follow or apply later.",
     "new": "New opportunity",

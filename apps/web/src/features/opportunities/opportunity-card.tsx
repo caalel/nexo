@@ -8,9 +8,10 @@ interface OpportunityCardProps {
   onDelete: (opportunity: Opportunity) => void
   onEdit: (opportunity: Opportunity) => void
   onReopened: () => void
+  onRegisterApplication: (opportunity: Opportunity) => void
 }
 
-export function OpportunityCard({ opportunity, onArchive, onDelete, onEdit, onReopened }: OpportunityCardProps) {
+export function OpportunityCard({ opportunity, onArchive, onDelete, onEdit, onReopened, onRegisterApplication }: OpportunityCardProps) {
   const { t, i18n } = useTranslation()
   const [reasonOpen, setReasonOpen] = useState(false)
   const [pending, setPending] = useState(false)
@@ -47,7 +48,7 @@ export function OpportunityCard({ opportunity, onArchive, onDelete, onEdit, onRe
       aria-labelledby={titleId}
       className="min-w-0 rounded-xl border border-nexo-border/60 bg-nexo-surface p-4 sm:p-5"
     >
-      <div className={`flex justify-between gap-3 sm:items-center sm:gap-6 ${archived ? 'flex-row items-start' : 'flex-col sm:flex-row'}`}>
+      <div className="flex items-start justify-between gap-3 sm:items-center sm:gap-6">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-2">
             <h2 id={titleId} className="wrap-anywhere font-sans text-base font-semibold">
@@ -83,14 +84,7 @@ export function OpportunityCard({ opportunity, onArchive, onDelete, onEdit, onRe
           )}
         </div>
 
-        <div className={`flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap sm:justify-end ${archived ? 'shrink-0' : 'border-t border-nexo-border/30 pt-2.5 sm:border-t-0 sm:pt-0'}`}>
-          {!archived && (
-            <p className="min-w-0 wrap-anywhere text-xs text-nexo-muted sm:text-right">
-              <time dateTime={opportunity.createdAt}>
-                {t('opportunities.createdOn', { date: dateFormat.format(new Date(opportunity.createdAt)) })}
-              </time>
-            </p>
-          )}
+        <div className="shrink-0">
           <div className="flex items-center gap-1.5">
             {!archived && (
               <button
@@ -168,31 +162,39 @@ export function OpportunityCard({ opportunity, onArchive, onDelete, onEdit, onRe
         </p>
       )}
 
-      {opportunity.archivedAt !== null && (
-        <>
-          <hr className="my-3 border-nexo-border/30" />
-          <div className="flex min-w-0 flex-col items-start justify-between gap-3 text-xs sm:flex-row sm:gap-4">
-            <time dateTime={opportunity.archivedAt} className="text-nexo-muted">
-              {t('opportunities.archivedOn', { date: dateFormat.format(new Date(opportunity.archivedAt)) })}
-            </time>
-            {opportunity.archiveReason && (
-              <button
-                type="button"
-                aria-expanded={reasonOpen}
-                aria-controls={reasonId}
-                onClick={() => setReasonOpen((current) => !current)}
-                className="shrink-0 cursor-pointer rounded-sm font-medium text-nexo-action hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
-              >
-                {t(reasonOpen ? 'opportunities.hideReason' : 'opportunities.showReason')}
-              </button>
-            )}
-          </div>
-          {opportunity.archiveReason && (
-            <p id={reasonId} hidden={!reasonOpen} className="mt-3 wrap-anywhere rounded-lg bg-nexo-bg/40 p-3 text-sm leading-relaxed whitespace-pre-wrap text-nexo-muted">
-              {opportunity.archiveReason}
-            </p>
-          )}
-        </>
+      <hr className="my-3 border-nexo-border/30" />
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 text-xs sm:gap-4">
+        <time dateTime={opportunity.archivedAt ?? opportunity.createdAt} className="min-w-0 wrap-anywhere text-nexo-muted">
+          {t(archived ? 'opportunities.archivedOn' : 'opportunities.createdOn', {
+            date: dateFormat.format(new Date(opportunity.archivedAt ?? opportunity.createdAt)),
+          })}
+        </time>
+        {!archived && (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => onRegisterApplication(opportunity)}
+            className="ml-auto max-w-full cursor-pointer rounded-sm text-right font-medium wrap-anywhere text-nexo-action hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
+          >
+            {t('opportunities.registerApplication')}
+          </button>
+        )}
+        {archived && opportunity.archiveReason && (
+          <button
+            type="button"
+            aria-expanded={reasonOpen}
+            aria-controls={reasonId}
+            onClick={() => setReasonOpen((current) => !current)}
+            className="ml-auto max-w-full cursor-pointer rounded-sm text-right font-medium wrap-anywhere text-nexo-action hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
+          >
+            {t(reasonOpen ? 'opportunities.hideReason' : 'opportunities.showReason')}
+          </button>
+        )}
+      </div>
+      {archived && opportunity.archiveReason && (
+        <p id={reasonId} hidden={!reasonOpen} className="mt-3 wrap-anywhere rounded-lg bg-nexo-bg/40 p-3 text-sm leading-relaxed whitespace-pre-wrap text-nexo-muted">
+          {opportunity.archiveReason}
+        </p>
       )}
     </article>
   )

@@ -48,6 +48,35 @@ function fillRequired() {
   fill('timeZone', application.timeZone)
 }
 
+it('prefills missing optional opportunity fields as editable empty values', async () => {
+  const onCreated = vi.fn()
+  const user = userEvent.setup()
+  render(
+    <CreateApplicationDialog
+      open
+      opportunity={{ title: application.title, company: null, url: null }}
+      onClose={vi.fn()}
+      onCreated={onCreated}
+    />,
+  )
+
+  for (const field of ['company', 'url'] as const) {
+    const input = screen.getByLabelText<HTMLInputElement>(i18n.t(`applications.${field}`))
+    expect(input.value).toBe('')
+    expect(input.disabled).toBe(false)
+    expect(input.readOnly).toBe(false)
+  }
+
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.save') }))
+
+  expect(JSON.parse(fetch.mock.calls[0][1]?.body as string)).toMatchObject({
+    title: application.title,
+    company: null,
+    url: null,
+  })
+  expect(onCreated).toHaveBeenCalledExactlyOnceWith(application)
+})
+
 it.each([
   ['America/Los_Angeles', '2019-12-31', '2020-01-01'],
   ['Asia/Tokyo', '2020-01-01', '2020-01-02'],
