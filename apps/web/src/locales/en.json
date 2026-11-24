@@ -24,6 +24,25 @@
     "emptyApplications": "No applications to display."
   },
   "applications": {
+    "new": "New application",
+    "createFirst": "Create your first application",
+    "createDescription": "Record a job you have applied for. The initial status will be Awaiting response.",
+    "title": "Job title",
+    "company": "Company",
+    "url": "Job link",
+    "openLink": "Open job at {{domain}} (new tab)",
+    "appliedAt": "Application date",
+    "timeZone": "Time zone",
+    "timeZoneHelp": "Detected from your device. Change it if needed.",
+    "timeZoneSelect": "Select a time zone",
+    "optional": "Optional",
+    "titlePlaceholder": "e.g. Mid-level Front-end Developer",
+    "companyPlaceholder": "Company name",
+    "urlPlaceholder": "https://example.com/jobs/...",
+    "close": "Close dialog",
+    "cancel": "Cancel",
+    "save": "Save application",
+    "saving": "Saving...",
     "summary": {
       "total": "Total",
       "open": "Open",
@@ -39,7 +58,15 @@
     "emptyDescription": "Your applications will appear here so you can follow your hiring processes.",
     "retry": "Try again",
     "errors": {
-      "loadFailed": "Could not load applications. Please try again."
+      "loadFailed": "Could not load applications. Please try again.",
+      "titleRequired": "Enter the job title.",
+      "titleLong": "Use at most 200 characters for the title.",
+      "companyLong": "Use at most 200 characters for the company.",
+      "urlInvalid": "Enter an absolute HTTP or HTTPS URL.",
+      "urlLong": "Use at most 2,048 characters for the link.",
+      "appliedAtInvalid": "Enter a valid application date that is not in the future in the selected time zone.",
+      "timeZoneInvalid": "Select a time zone from the available options.",
+      "createFailed": "Could not save the application. Check the fields and try again."
     },
     "statuses": {
       "AWAITING_RESPONSE": "Awaiting response",

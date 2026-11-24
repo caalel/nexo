@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BrowserRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -22,17 +22,24 @@ const application = {
 }
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-24T12:00:00Z'))
   fetch.mockReset().mockResolvedValue(Response.json([]))
   vi.stubGlobal('fetch', fetch)
   useSession.mockReturnValue({ data: { user: { id: 'user-id' } }, isPending: false })
   localStorage.clear()
   await i18n.changeLanguage('pt-BR')
   window.history.replaceState(null, '', '/applications')
+  HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) { this.open = true })
+  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) { this.open = false })
 })
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'close')
   window.history.replaceState(null, '', '/')
 })
 
@@ -71,12 +78,47 @@ it('loads applications with session cookies and displays the table in API order'
   for (const date of secondRowDates) {
     expect(date.getAttribute('datetime')).toBe('2020-02-29')
   }
-  expect(within(table).queryByRole('link')).toBeNull()
+  const link = within(rows[0]).getByRole('link')
+  expect(link.getAttribute('href')).toBe(application.url)
+  expect(link.getAttribute('target')).toBe('_blank')
+  expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+  expect(link.textContent).toBe('example.com')
+  expect(within(rows[1]).queryByRole('link')).toBeNull()
   expect(within(table).queryByRole('button')).toBeNull()
   expect(screen.queryByRole('status')).toBeNull()
   expect(fetch).toHaveBeenCalledTimes(1)
   expect(String(fetch.mock.calls[0][0])).toBe(new URL('/applications', import.meta.env.VITE_API_URL).href)
   expect(fetch.mock.calls[0][1]).toMatchObject({ credentials: 'include', method: 'GET', signal: expect.any(AbortSignal) })
+})
+
+it.each([
+  ['pt-BR', 'Abrir vaga em {{domain}} (nova aba)'],
+  ['en', 'Open job at {{domain}} (new tab)'],
+])('displays only the hostname for a long job URL with a keyboard-accessible link in %s', async (language, label) => {
+  const domain = `${'a'.repeat(50)}.${'b'.repeat(50)}.example.com`
+  const prefix = `https://${domain}/jobs/`
+  const url = prefix + 'x'.repeat(2048 - prefix.length)
+  fetch.mockResolvedValueOnce(Response.json([{ ...application, url }]))
+  await i18n.changeLanguage(language)
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  const table = await screen.findByRole('table')
+  const link = within(table).getByRole('link', { name: label.replace('{{domain}}', domain) })
+
+  expect(link.textContent).toBe(domain)
+  expect(link.getAttribute('href')).toBe(url)
+  expect(link.getAttribute('target')).toBe('_blank')
+  expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+  expect(within(table).getAllByRole('columnheader')).toHaveLength(3)
+  expect(within(table).getByText(application.title)).toBeDefined()
+  expect(within(table).getByText(application.company)).toBeDefined()
+  expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+
+  screen.getByRole('region', { name: i18n.t('applications.list') }).focus()
+  await user.tab()
+
+  expect(document.activeElement).toBe(link)
+  expect(fetch).toHaveBeenCalledTimes(1)
 })
 
 it('reformats application dates when the active language changes', async () => {
@@ -152,7 +194,8 @@ it('updates the four summary indicators after the list arrives and translates th
   expect(fetch).toHaveBeenCalledTimes(1)
 })
 
-it('renders an empty state without a table or a create action', async () => {
+it('opens creation from the header and the empty state without a table', async () => {
+  const user = userEvent.setup()
   render(<App />, { wrapper: BrowserRouter })
 
   expect(await screen.findByRole('heading', { name: 'Nenhuma candidatura para exibir' })).toBeDefined()
@@ -160,7 +203,78 @@ it('renders an empty state without a table or a create action', async () => {
     expect(within(screen.getByRole('article', { name: label })).getByText('0')).toBeDefined()
   }
   expect(screen.queryByRole('table')).toBeNull()
-  expect(within(screen.getByRole('main')).queryByRole('button')).toBeNull()
+  for (const action of ['new', 'createFirst'] as const) {
+    await user.click(screen.getByRole('button', { name: i18n.t(`applications.${action}`) }))
+
+    expect(screen.getByRole('dialog', { name: i18n.t('applications.new') })).toBeDefined()
+
+    await user.click(screen.getByRole('button', { name: i18n.t('applications.cancel') }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+  }
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('refreshes the list in API order and recalculates every indicator after creation', async () => {
+  const existing = { ...application, id: 'existing', title: 'Existing offer', status: 'OFFER_RECEIVED' }
+  let completeList!: (response: Response) => void
+  fetch.mockResolvedValueOnce(Response.json([existing]))
+    .mockResolvedValueOnce(Response.json(application, { status: 201 }))
+    .mockReturnValueOnce(new Promise<Response>((resolve) => { completeList = resolve }))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await screen.findByRole('table')
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.new') }))
+  const dialog = within(screen.getByRole('dialog'))
+  const defaultDate = dialog.getByLabelText<HTMLInputElement>(i18n.t('applications.appliedAt')).value
+  fireEvent.change(dialog.getByLabelText(i18n.t('applications.title')), { target: { value: application.title } })
+  fireEvent.change(dialog.getByLabelText(i18n.t('applications.appliedAt')), { target: { value: application.appliedAt } })
+
+  await user.click(dialog.getByRole('button', { name: i18n.t('applications.save') }))
+
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('status').textContent).toBe(i18n.t('common.loading'))
+  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(fetch.mock.calls[2][1]).toMatchObject({ method: 'GET', credentials: 'include', signal: expect.any(AbortSignal) })
+
+  await act(async () => completeList(Response.json([existing, application])))
+
+  const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+  expect(within(rows[0]).getByText(existing.title)).toBeDefined()
+  expect(within(rows[1]).getByText(application.title)).toBeDefined()
+  expect(within(rows[1]).getByText(i18n.t('applications.statuses.AWAITING_RESPONSE'))).toBeDefined()
+  for (const [key, count] of [['total', 2], ['open', 1], ['offers', 1], ['closed', 0]] as const) {
+    expect(within(screen.getByRole('article', { name: i18n.t(`applications.summary.${key}`) })).getByText(String(count))).toBeDefined()
+  }
+
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.new') }))
+
+  expect(screen.getByLabelText<HTMLInputElement>(i18n.t('applications.title')).value).toBe('')
+  expect(screen.getByLabelText<HTMLInputElement>(i18n.t('applications.appliedAt')).value).toBe(defaultDate)
+})
+
+it('retries a failed refresh without submitting the successful creation again', async () => {
+  fetch.mockResolvedValueOnce(Response.json([]))
+    .mockResolvedValueOnce(Response.json(application, { status: 201 }))
+    .mockResolvedValueOnce(Response.json({}, { status: 500 }))
+    .mockResolvedValueOnce(Response.json([application]))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await screen.findByRole('heading', { name: i18n.t('applications.empty') })
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.createFirst') }))
+  const dialog = within(screen.getByRole('dialog'))
+  fireEvent.change(dialog.getByLabelText(i18n.t('applications.title')), { target: { value: application.title } })
+  fireEvent.change(dialog.getByLabelText(i18n.t('applications.appliedAt')), { target: { value: application.appliedAt } })
+
+  await user.click(dialog.getByRole('button', { name: i18n.t('applications.save') }))
+
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect((await screen.findByRole('alert')).textContent).toContain(i18n.t('applications.errors.loadFailed'))
+
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.retry') }))
+
+  expect(await screen.findByRole('table')).toBeDefined()
+  expect(fetch.mock.calls.map(([, options]) => options?.method)).toEqual(['GET', 'POST', 'GET', 'GET'])
 })
 
 it.each(['server', 'network'] as const)('retries a %s failure and shows loading until the retry completes', async (failure) => {

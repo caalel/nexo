@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { listApplications, type Application, type ApplicationStatus } from './applications-api'
+import { CreateApplicationDialog } from './create-application-dialog'
 
 const statusPresentation = {
   AWAITING_RESPONSE: {
@@ -38,6 +39,7 @@ export function Applications() {
   const [applications, setApplications] = useState<Application[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
+  const [creating, setCreating] = useState(false)
   const indicators = [
     { key: 'total', count: applications.length, marker: 'bg-nexo-muted' },
     {
@@ -78,13 +80,38 @@ export function Applications() {
     return () => controller.abort()
   }, [attempt])
 
+  function created() {
+    setCreating(false)
+    setStatus('loading')
+    setAttempt((current) => current + 1)
+  }
+
   return (
     <>
-      <header className="mb-8 min-w-0 wrap-anywhere">
-        <h1 id="applications-title" className="font-display text-2xl font-normal tracking-normal sm:text-3xl">
-          {t('navigation.applications')}
-        </h1>
-        <p className="mt-1 text-sm leading-relaxed text-nexo-muted">{t('applications.description')}</p>
+      <header className="mb-8 flex min-w-0 flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="min-w-0 flex-1 wrap-anywhere">
+          <h1 id="applications-title" className="font-display text-2xl font-normal tracking-normal sm:text-3xl">
+            {t('navigation.applications')}
+          </h1>
+          <p className="mt-1 text-sm leading-relaxed text-nexo-muted">{t('applications.description')}</p>
+        </div>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setCreating(true)}
+          className="inline-flex min-h-11 min-w-0 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-nexo-action px-5 py-2 text-center text-sm font-semibold wrap-anywhere text-nexo-on-action transition-colors duration-150 enabled:hover:bg-nexo-action-hover enabled:active:bg-nexo-action-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none"
+        >
+          <svg
+            className="size-4 shrink-0 fill-none stroke-current"
+            viewBox="0 0 24 24"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          {t('applications.new')}
+        </button>
       </header>
 
       {status === 'ready' && (
@@ -128,6 +155,14 @@ export function Applications() {
         <div className="rounded-2xl border border-dashed border-nexo-border/50 bg-nexo-surface/30 px-6 py-16 text-center sm:py-20">
           <h2 className="font-display text-lg font-normal sm:text-xl">{t('applications.empty')}</h2>
           <p className="mt-2 text-sm leading-relaxed text-nexo-muted">{t('applications.emptyDescription')}</p>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setCreating(true)}
+            className="mt-6 inline-flex min-h-11 min-w-0 cursor-pointer items-center justify-center rounded-lg bg-nexo-action px-5 py-2 text-center text-sm font-semibold wrap-anywhere text-nexo-on-action transition-colors duration-150 enabled:hover:bg-nexo-action-hover enabled:active:bg-nexo-action-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none"
+          >
+            {t('applications.createFirst')}
+          </button>
         </div>
       )}
 
@@ -160,6 +195,27 @@ export function Applications() {
                         </time>
                       </span>
                     </p>
+                    {application.url && (
+                      <a
+                        href={application.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={t('applications.openLink', { domain: new URL(application.url).hostname })}
+                        className="mt-1.5 inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-sm text-xs font-medium text-nexo-muted transition-colors hover:text-nexo-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus motion-reduce:transition-none"
+                      >
+                        <svg
+                          className="size-3.5 shrink-0 fill-none stroke-current"
+                          viewBox="0 0 24 24"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3" />
+                        </svg>
+                        <span className="min-w-0 wrap-anywhere">{new URL(application.url).hostname}</span>
+                      </a>
+                    )}
                   </td>
                   <td className="px-4 py-3.5 sm:px-6 sm:py-4">
                     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs ${statusPresentation[application.status].badge}`}>
@@ -189,6 +245,8 @@ export function Applications() {
           </table>
         </div>
       )}
+
+      <CreateApplicationDialog open={creating} onClose={() => setCreating(false)} onCreated={created} />
     </>
   )
 }

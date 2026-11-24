@@ -19,6 +19,29 @@ export interface Application {
   updatedAt: string
 }
 
+export interface CreateApplicationInput {
+  title: string
+  company: string | null
+  url: string | null
+  appliedAt: string
+  timeZone: string
+}
+
+export async function createApplication(input: CreateApplicationInput): Promise<Application> {
+  const response = await fetch(new URL('/applications', import.meta.env.VITE_API_URL), {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+
+  if (!response.ok) {
+    throw new Error('Could not create application')
+  }
+
+  return response.json()
+}
+
 export async function listApplications(signal: AbortSignal): Promise<Application[]> {
   const response = await fetch(new URL('/applications', import.meta.env.VITE_API_URL), {
     method: 'GET',

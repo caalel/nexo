@@ -136,7 +136,7 @@ Dialog close buttons are 40px (`size-10`) and have a neutral hover/disabled trea
 - Disabled fields use `surface-muted` and `muted` text without lowering the opacity of the entire form.
 - Keep visible labels, input types, autocomplete, required/optional semantics, password visibility behavior, field-error associations, and validation rules. Never replace a label with a placeholder.
 
-There is no native `select` component currently rendered. Guidance for future selects: use the same 44px field dimensions, label, border/focus/error/disabled contract, and a native accessible selection mechanism unless product needs require otherwise. The language menu is not a generic form select.
+Application creation uses a native time zone `select` with alphabetically sorted IANA identifiers. Options come from `Intl.supportedValuesOf('timeZone')`, including the valid detected device zone when missing from that list. The device zone is selected automatically. The control follows the same 44px field dimensions and border/focus/error/disabled contract. Native keyboard selection is preserved. The language menu is not a generic form select.
 
 ## 6. Dialogs
 
@@ -173,6 +173,8 @@ Badges use `rounded-full px-2.5 py-1 text-xs`, aligned icon/text with `gap-1.5`.
 The application table uses a full-width, shrinkable, max-width-constrained overflow region. Allow horizontal scrolling there only when intrinsic table content needs it; never make the whole page scroll sideways. Keep table semantics, named region, keyboard focus, headers, soft horizontal separators, and comfortable cell padding (`px-4`, `sm:px-6`, row padding around 12-16px).
 
 Below `sm`, the date is shown under the company instead of in a separate column. Badges keep their labels on one line; titles/company content can wrap anywhere. Application indicators use two grid columns and four at `lg`, shrinkable cards, wrapping labels, and display numerals. Dashboard counts currently show dashes; do not invent real data or sample totals.
+
+When an application has a job URL, its first table cell shows a hostname link below the company/date metadata. It follows the opportunity link treatment: external-link icon, muted text with action-colored hover, visible keyboard focus, and a localized accessible name announcing a new tab. The full URL is preserved in the destination with `target="_blank"` and `rel="noopener noreferrer"`. Long hostnames can wrap without adding a table column.
 
 ### Cards and empty views
 

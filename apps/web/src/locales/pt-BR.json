@@ -24,6 +24,25 @@
     "emptyApplications": "Nenhuma candidatura para exibir."
   },
   "applications": {
+    "new": "Nova candidatura",
+    "createFirst": "Cadastrar primeira candidatura",
+    "createDescription": "Registre uma vaga à qual você se candidatou. O status inicial será Aguardando retorno.",
+    "title": "Título da vaga",
+    "company": "Empresa",
+    "url": "Link da vaga",
+    "openLink": "Abrir vaga em {{domain}} (nova aba)",
+    "appliedAt": "Data da candidatura",
+    "timeZone": "Fuso horário",
+    "timeZoneHelp": "Detectado no seu dispositivo. Altere se necessário.",
+    "timeZoneSelect": "Selecione um fuso horário",
+    "optional": "Opcional",
+    "titlePlaceholder": "Ex: Desenvolvedor Front-end Pleno",
+    "companyPlaceholder": "Nome da empresa",
+    "urlPlaceholder": "https://exemplo.com/vagas/...",
+    "close": "Fechar modal",
+    "cancel": "Cancelar",
+    "save": "Salvar candidatura",
+    "saving": "Salvando...",
     "summary": {
       "total": "Total",
       "open": "Em aberto",
@@ -39,7 +58,15 @@
     "emptyDescription": "Suas candidaturas aparecerão aqui para você acompanhar os processos seletivos.",
     "retry": "Tentar novamente",
     "errors": {
-      "loadFailed": "Não foi possível carregar as candidaturas. Tente novamente."
+      "loadFailed": "Não foi possível carregar as candidaturas. Tente novamente.",
+      "titleRequired": "Digite o título da vaga.",
+      "titleLong": "Use no máximo 200 caracteres no título.",
+      "companyLong": "Use no máximo 200 caracteres na empresa.",
+      "urlInvalid": "Digite uma URL absoluta com HTTP ou HTTPS.",
+      "urlLong": "Use no máximo 2.048 caracteres no link.",
+      "appliedAtInvalid": "Digite uma data de candidatura válida que não esteja no futuro no fuso horário selecionado.",
+      "timeZoneInvalid": "Selecione um fuso horário entre as opções disponíveis.",
+      "createFailed": "Não foi possível salvar a candidatura. Confira os campos e tente novamente."
     },
     "statuses": {
       "AWAITING_RESPONSE": "Aguardando retorno",
