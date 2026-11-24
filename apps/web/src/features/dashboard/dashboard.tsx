@@ -18,7 +18,7 @@ export function Dashboard() {
       <section className="mb-10 sm:mb-12" aria-labelledby="overview-title">
         <h1
           id="overview-title"
-          className="mb-4 font-display text-2xl font-normal tracking-normal text-nexo-text sm:text-3xl"
+          className="mb-4 wrap-anywhere font-display text-2xl font-normal leading-tight tracking-normal text-nexo-text sm:text-3xl"
         >
           {t('dashboard.overview')}
         </h1>
@@ -28,13 +28,13 @@ export function Dashboard() {
             <article
               key={title}
               aria-labelledby={`dashboard-${title}`}
-              className="flex min-h-44 flex-col justify-between rounded-2xl border border-nexo-border/60 bg-nexo-surface p-6 sm:min-h-48"
+              className="flex min-h-44 min-w-0 flex-col justify-between rounded-2xl border border-nexo-border/60 bg-nexo-surface p-4 sm:min-h-48 sm:p-6"
             >
               <div className="flex items-start justify-between gap-4">
-                <h2 id={`dashboard-${title}`} className="font-sans text-sm font-medium text-nexo-muted">
+                <h2 id={`dashboard-${title}`} className="min-w-0 wrap-anywhere font-sans text-sm font-medium text-nexo-muted">
                   {t(`dashboard.${title}`)}
                 </h2>
-                <span className="grid size-9 place-items-center rounded-lg border border-nexo-border/60 text-nexo-muted">
+                <span className="grid size-5 shrink-0 place-items-center text-nexo-muted">
                   <NavigationIcon name={section} className="size-4" />
                 </span>
               </div>
@@ -70,15 +70,15 @@ export function Dashboard() {
             <article
               key={status}
               aria-labelledby={`dashboard-status-${status}`}
-              className="flex items-center justify-between rounded-2xl border border-nexo-border/60 bg-nexo-surface p-4 sm:p-5"
+              className="flex min-w-0 items-center justify-between rounded-2xl border border-nexo-border/60 bg-nexo-surface p-4 sm:p-5"
             >
-              <div className="flex items-center gap-3.5">
-                <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-nexo-border/50 bg-nexo-bg/40 text-nexo-muted">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <span className="grid size-5 shrink-0 place-items-center text-nexo-muted">
                   <DashboardIcon name={status} />
                 </span>
                 <div>
                   <p className="font-display text-2xl leading-tight font-normal text-nexo-text">—</p>
-                  <p id={`dashboard-status-${status}`} className="text-xs text-nexo-muted sm:text-sm">
+                  <p id={`dashboard-status-${status}`} className="wrap-anywhere text-xs text-nexo-muted sm:text-sm">
                     {t(`dashboard.${status}`)}
                   </p>
                 </div>
@@ -89,10 +89,10 @@ export function Dashboard() {
       </section>
 
       <section aria-labelledby="recent-title">
-        <div className="mb-4 flex items-center justify-between gap-4">
+        <div className="mb-4 flex min-w-0 flex-col items-start justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
           <h2
             id="recent-title"
-            className="font-display text-xl font-normal tracking-normal text-nexo-text sm:text-2xl"
+            className="min-w-0 wrap-anywhere font-display text-xl font-normal leading-tight tracking-normal text-nexo-text sm:text-2xl"
           >
             {t('dashboard.recentApplications')}
           </h2>

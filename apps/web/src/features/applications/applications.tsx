@@ -110,7 +110,7 @@ export function Applications() {
       {status === 'loading' && <p role="status" className="text-sm text-nexo-muted">{t('common.loading')}</p>}
       {status === 'error' && (
         <div role="alert" className="rounded-xl border border-nexo-border bg-nexo-surface p-5">
-          <p className="text-sm text-nexo-muted">{t('applications.errors.loadFailed')}</p>
+          <p className="wrap-anywhere text-sm text-nexo-error">{t('applications.errors.loadFailed')}</p>
           <button
             type="button"
             onClick={() => {

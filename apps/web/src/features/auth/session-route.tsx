@@ -8,8 +8,8 @@ export function SessionRoute({ requireSession }: { requireSession: boolean }) {
 
   if (isPending) {
     return (
-      <main className="grid min-h-svh place-items-center bg-nexo-bg px-5 text-nexo-text">
-        <p role="status">{t('common.loading')}</p>
+      <main className="grid min-h-svh min-w-0 grid-cols-1 place-items-center bg-nexo-bg px-4 text-center text-nexo-text">
+        <p role="status" className="wrap-anywhere text-sm text-nexo-muted">{t('common.loading')}</p>
       </main>
     )
   }

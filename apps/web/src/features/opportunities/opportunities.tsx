@@ -90,7 +90,7 @@ export function Opportunities() {
   return (
     <>
       <header className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
+        <div className="min-w-0 flex-1 wrap-anywhere">
           <h1 className="font-display text-2xl font-normal tracking-normal sm:text-3xl">{t('navigation.opportunities')}</h1>
           <p className="mt-1 text-sm leading-relaxed text-nexo-muted">{t('opportunities.description')}</p>
         </div>
@@ -142,7 +142,7 @@ export function Opportunities() {
       {status === 'loading' && <p role="status" className="mb-4 text-sm text-nexo-muted">{t('common.loading')}</p>}
       {status === 'error' && (
         <div role="alert" className="mb-4 rounded-xl border border-nexo-border bg-nexo-surface p-5">
-          <p className="text-sm text-nexo-muted">{t('opportunities.errors.loadFailed')}</p>
+          <p className="wrap-anywhere text-sm text-nexo-error">{t('opportunities.errors.loadFailed')}</p>
           <button
             type="button"
             onClick={() => {
@@ -173,7 +173,7 @@ export function Opportunities() {
           >
             {status === 'ready' && records.length === 0 && (
               <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-nexo-border/50 bg-nexo-surface/30 px-6 py-16 text-center sm:py-20">
-                <span className="mb-4 grid size-13 place-items-center rounded-2xl border border-nexo-border/60 bg-nexo-surface text-nexo-accent shadow-xs">
+                <span className="mb-4 grid size-6 place-items-center text-nexo-muted">
                   {value === 'open' ? (
                     <NavigationIcon name="applications" className="size-6" />
                   ) : (
@@ -190,10 +190,10 @@ export function Opportunities() {
                     </svg>
                   )}
                 </span>
-                <h2 className="font-display text-lg font-normal sm:text-xl">
+                <h2 className="wrap-anywhere font-display text-lg font-normal leading-tight sm:text-xl">
                   {t(value === 'open' ? 'opportunities.emptyOpen' : 'opportunities.emptyArchived')}
                 </h2>
-                <p className="mt-2 max-w-sm text-sm leading-relaxed text-nexo-muted">
+                <p className="mt-2 max-w-sm wrap-anywhere text-sm leading-relaxed text-nexo-muted">
                   {t(value === 'open' ? 'opportunities.emptyOpenDescription' : 'opportunities.emptyArchivedDescription')}
                 </p>
                 {value === 'open' && (

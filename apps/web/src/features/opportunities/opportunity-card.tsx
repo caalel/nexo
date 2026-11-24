@@ -45,12 +45,12 @@ export function OpportunityCard({ opportunity, onArchive, onDelete, onEdit, onRe
   return (
     <article
       aria-labelledby={titleId}
-      className="group min-w-0 rounded-xl border border-nexo-border/60 bg-nexo-surface p-4 transition-colors hover:border-nexo-accent/40 motion-reduce:transition-none sm:p-5"
+      className="min-w-0 rounded-xl border border-nexo-border/60 bg-nexo-surface p-4 sm:p-5"
     >
       <div className={`flex justify-between gap-3 sm:items-center sm:gap-6 ${archived ? 'flex-row items-start' : 'flex-col sm:flex-row'}`}>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-2">
-            <h2 id={titleId} className="wrap-anywhere font-sans text-base font-semibold transition-colors group-hover:text-nexo-action motion-reduce:transition-none">
+            <h2 id={titleId} className="wrap-anywhere font-sans text-base font-semibold">
               {opportunity.title}
             </h2>
             {opportunity.company && (
@@ -83,9 +83,9 @@ export function OpportunityCard({ opportunity, onArchive, onDelete, onEdit, onRe
           )}
         </div>
 
-        <div className={`flex items-center justify-between gap-4 sm:justify-end ${archived ? 'shrink-0' : 'border-t border-nexo-border/30 pt-2.5 sm:border-t-0 sm:pt-0'}`}>
+        <div className={`flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap sm:justify-end ${archived ? 'shrink-0' : 'border-t border-nexo-border/30 pt-2.5 sm:border-t-0 sm:pt-0'}`}>
           {!archived && (
-            <p className="text-xs text-nexo-muted sm:text-right">
+            <p className="min-w-0 wrap-anywhere text-xs text-nexo-muted sm:text-right">
               <time dateTime={opportunity.createdAt}>
                 {t('opportunities.createdOn', { date: dateFormat.format(new Date(opportunity.createdAt)) })}
               </time>
@@ -171,7 +171,7 @@ export function OpportunityCard({ opportunity, onArchive, onDelete, onEdit, onRe
       {opportunity.archivedAt !== null && (
         <>
           <hr className="my-3 border-nexo-border/30" />
-          <div className="flex items-start justify-between gap-4 text-xs">
+          <div className="flex min-w-0 flex-col items-start justify-between gap-3 text-xs sm:flex-row sm:gap-4">
             <time dateTime={opportunity.archivedAt} className="text-nexo-muted">
               {t('opportunities.archivedOn', { date: dateFormat.format(new Date(opportunity.archivedAt)) })}
             </time>

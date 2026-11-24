@@ -145,19 +145,19 @@ export function SignUp() {
 
   return (
     <main
-      className="relative grid min-h-svh items-start justify-items-center overflow-x-hidden bg-nexo-bg px-5 py-12 font-sans text-nexo-text sm:place-items-center sm:px-7"
+      className="relative grid min-h-svh grid-cols-1 items-start justify-items-center bg-nexo-bg px-5 py-12 font-sans text-nexo-text sm:place-items-center sm:px-7"
     >
       <LanguageSelector />
 
       <section
-        className="w-full max-w-sm animate-enter motion-reduce:animate-none"
+        className="w-full min-w-0 max-w-sm animate-enter motion-reduce:animate-none"
         aria-labelledby="signup-title"
       >
         <div className="mb-8 sm:mb-10">
           <Wordmark />
         </div>
 
-        <header className="mb-6 sm:mb-8">
+        <header className="mb-6 wrap-anywhere sm:mb-8">
           <h1
             id="signup-title"
             className="max-w-sm font-display text-3xl leading-tight font-normal tracking-normal sm:text-4xl"

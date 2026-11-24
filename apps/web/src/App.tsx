@@ -25,15 +25,15 @@ export default function App() {
           <Route path="/applications" element={<Applications />} />
           <Route
             path="/resumes"
-            element={<h1 className="font-display text-2xl font-normal">{t('navigation.resumes')}</h1>}
+            element={<h1 className="wrap-anywhere font-display text-2xl font-normal leading-tight sm:text-3xl">{t('navigation.resumes')}</h1>}
           />
         </Route>
       </Route>
       <Route
         path="*"
         element={
-          <main className="grid min-h-svh place-items-center bg-nexo-bg px-5 text-nexo-text">
-            <h1 className="font-display text-3xl font-normal">{t('notFound.title')}</h1>
+          <main className="grid min-h-svh min-w-0 grid-cols-1 place-items-center bg-nexo-bg px-4 text-center text-nexo-text">
+            <h1 className="wrap-anywhere font-display text-2xl font-normal leading-tight sm:text-3xl">{t('notFound.title')}</h1>
           </main>
         }
       />

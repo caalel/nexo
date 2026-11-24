@@ -176,9 +176,9 @@ Below `sm`, the date is shown under the company instead of in a separate column.
 
 ### Cards and empty views
 
-Current application/opportunity cards use `rounded-xl`; dashboard cards and empty-state containers use `rounded-2xl`. Their surfaces are quiet, structural borders commonly use token opacity, and ordinary content cards have no heavy shadows. Opportunity cards currently accent the title/border on hover even though the article itself is not a link; actual actions remain separately named controls.
+Current application/opportunity cards use `rounded-xl`; dashboard cards and empty-state containers use `rounded-2xl`. Their surfaces are quiet, structural borders commonly use token opacity, and ordinary content cards have no heavy shadows. Opportunity card titles and outlines stay neutral on hover; hover feedback belongs to the separately named links and actions. Dashboard and empty-opportunity icons are neutral glyphs without additional bordered boxes.
 
-Existing empty views use localized explanatory text, generous whitespace, and sometimes dashed outlines or icon containers. Guidance for new cards/empty views: prefer `rounded-xl`, a single subtle outline, and only the icon or action that helps the user; do not multiply decorative containers. Do not redraw existing page composition during unrelated control work.
+Existing empty views use localized explanatory text, generous whitespace, and sometimes dashed outlines. Guidance for new cards/empty views: prefer `rounded-xl`, a single subtle outline, and only the icon or action that helps the user; do not multiply decorative containers. Do not redraw existing page composition during unrelated control work.
 
 ### Errors, loading, and success
 
