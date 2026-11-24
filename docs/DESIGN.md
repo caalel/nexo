@@ -138,6 +138,8 @@ Dialog close buttons are 40px (`size-10`) and have a neutral hover/disabled trea
 
 Application creation uses a native time zone `select` with alphabetically sorted IANA identifiers. Options come from `Intl.supportedValuesOf('timeZone')`, including the valid detected device zone when missing from that list. The device zone is selected automatically. The control follows the same 44px field dimensions and border/focus/error/disabled contract. Native keyboard selection is preserved. The language menu is not a generic form select.
 
+An optional context selector at the start of a dialog form uses the same native select treatment, with helper text below it and a `border-nexo-border/30` separator before the detail fields.
+
 ## 6. Dialogs
 
 Create, edit, archive, and delete opportunity dialogs share the same visual structure:

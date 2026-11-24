@@ -21,6 +21,122 @@ const application = {
   updatedAt: '2026-01-02T12:00:00.000Z',
 }
 
+const opportunity = {
+  id: 'opportunity-1', title: 'Opportunity role', company: 'Example company', url: 'https://example.com/job',
+  archivedAt: null, archiveReason: null, createdAt: application.createdAt, updatedAt: application.updatedAt,
+}
+
+async function createFromOpportunity() {
+  let saved = false
+  let removed = false
+  let mutationAttempts = 0
+  fetch.mockImplementation(async (url, options) => {
+    const path = new URL(String(url)).pathname
+    if (path === '/opportunities') {
+      return Response.json(removed ? [] : [opportunity])
+    }
+    if (options?.method === 'POST') {
+      saved = true
+      return Response.json(application, { status: 201 })
+    }
+    if (path.startsWith('/opportunities/')) {
+      mutationAttempts += 1
+      if (mutationAttempts === 1) {
+        return new Response(null, { status: 500 })
+      }
+      removed = true
+      return options?.method === 'DELETE' ? new Response(null, { status: 204 }) : Response.json({ ...opportunity, archivedAt: application.createdAt })
+    }
+    return Response.json(saved ? [application] : [])
+  })
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await user.click(await screen.findByRole('button', { name: i18n.t('applications.createFirst') }))
+  await screen.findByRole('option', { name: `${opportunity.title} · ${opportunity.company}` })
+  await user.selectOptions(screen.getByRole('combobox', { name: i18n.t('applications.opportunity') }), opportunity.id)
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.save') }))
+  await screen.findByRole('dialog', { name: i18n.t('opportunities.applicationCreated') })
+  return user
+}
+
+it.each(['keep', 'close', 'escape'] as const)('refreshes applications before the opportunity decision and leaves it unchanged on %s', async (action) => {
+  const user = await createFromOpportunity()
+  const dialog = screen.getByRole('dialog')
+  expect(await screen.findByRole('table')).toBeDefined()
+  for (const [key, count] of [['total', 1], ['open', 1], ['offers', 0], ['closed', 0]] as const) {
+    expect(within(screen.getByRole('article', { name: i18n.t(`applications.summary.${key}`) })).getByText(String(count))).toBeDefined()
+  }
+
+  if (action === 'escape') {
+    fireEvent(dialog, new Event('cancel', { cancelable: true }))
+  } else {
+    await user.click(within(dialog).getByRole('button', { name: i18n.t(`opportunities.${action}`) }))
+  }
+
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(fetch.mock.calls.map(([, options]) => options?.method)).toEqual(['GET', 'GET', 'POST', 'GET'])
+})
+
+it.each(['archive', 'delete'] as const)('reuses %s confirmation and retries cleanup without recreating the application', async (action) => {
+  const user = await createFromOpportunity()
+  await user.click(screen.getByRole('button', { name: i18n.t(`opportunities.${action}`) }))
+  expect(fetch.mock.calls.filter(([, options]) => ['PATCH', 'DELETE'].includes(options?.method ?? ''))).toHaveLength(0)
+  if (action === 'archive') {
+    const reason = screen.getByRole<HTMLTextAreaElement>('textbox', { name: i18n.t('opportunities.archiveReason') })
+    expect(reason.value).toBe(i18n.t('opportunities.applicationArchiveReason'))
+    fireEvent.change(reason, { target: { value: 'Custom reason' } })
+  } else {
+    expect(screen.getByText(i18n.t('opportunities.deleteDescription', { title: opportunity.title }))).toBeDefined()
+  }
+
+  await user.click(screen.getByRole('button', { name: i18n.t(`opportunities.${action}`) }))
+  expect(screen.getByRole('alert').textContent).toBe(i18n.t(`opportunities.errors.${action}Failed`))
+  expect(screen.getByRole('table')).toBeDefined()
+  await user.click(screen.getByRole('button', { name: i18n.t(`opportunities.${action}`) }))
+
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(fetch.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(1)
+  const mutations = fetch.mock.calls.filter(([, options]) => ['PATCH', 'DELETE'].includes(options?.method ?? ''))
+  expect(mutations).toHaveLength(2)
+  expect(new URL(String(mutations[1][0])).pathname).toBe(`/opportunities/${opportunity.id}${action === 'archive' ? '/archive' : ''}`)
+  expect(mutations[1][1]?.credentials).toBe('include')
+  if (action === 'archive') {
+    expect(JSON.parse(mutations[1][1]?.body as string)).toEqual({ archiveReason: 'Custom reason' })
+  }
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.new') }))
+  await screen.findByText(i18n.t('applications.opportunitiesEmpty'))
+  expect(screen.queryByRole('option', { name: `${opportunity.title} · ${opportunity.company}` })).toBeNull()
+})
+
+it.each(['archive', 'delete'] as const)('cancels subsequent %s without changing the saved application or opportunity', async (action) => {
+  const user = await createFromOpportunity()
+  await user.click(screen.getByRole('button', { name: i18n.t(`opportunities.${action}`) }))
+  await user.click(screen.getByRole('button', { name: i18n.t('opportunities.cancel') }))
+
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('table')).toBeDefined()
+  expect(fetch.mock.calls.map(([, options]) => options?.method)).toEqual(['GET', 'GET', 'POST', 'GET'])
+})
+
+it('aborts opportunity loading when the session ends and discards the late response', async () => {
+  fetch.mockResolvedValueOnce(Response.json([]))
+  let complete!: (response: Response) => void
+  fetch.mockReturnValueOnce(new Promise<Response>((resolve) => { complete = resolve }))
+  const user = userEvent.setup()
+  const { rerender } = render(<App />, { wrapper: BrowserRouter })
+  await user.click(await screen.findByRole('button', { name: i18n.t('applications.createFirst') }))
+  const signal = fetch.mock.calls[1][1]?.signal
+
+  useSession.mockReturnValue({ data: null, isPending: false })
+  rerender(<App />)
+  await act(async () => complete(Response.json([opportunity])))
+
+  expect(signal?.aborted).toBe(true)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByText(opportunity.title)).toBeNull()
+  expect(window.location.pathname).toBe('/login')
+})
+
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-11-24T12:00:00Z'))
@@ -212,13 +328,14 @@ it('opens creation from the header and the empty state without a table', async (
 
     expect(screen.queryByRole('dialog')).toBeNull()
   }
-  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(fetch).toHaveBeenCalledTimes(3)
 })
 
 it('refreshes the list in API order and recalculates every indicator after creation', async () => {
   const existing = { ...application, id: 'existing', title: 'Existing offer', status: 'OFFER_RECEIVED' }
   let completeList!: (response: Response) => void
   fetch.mockResolvedValueOnce(Response.json([existing]))
+    .mockResolvedValueOnce(Response.json([]))
     .mockResolvedValueOnce(Response.json(application, { status: 201 }))
     .mockReturnValueOnce(new Promise<Response>((resolve) => { completeList = resolve }))
   const user = userEvent.setup()
@@ -234,8 +351,8 @@ it('refreshes the list in API order and recalculates every indicator after creat
 
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.getByRole('status').textContent).toBe(i18n.t('common.loading'))
-  expect(fetch).toHaveBeenCalledTimes(3)
-  expect(fetch.mock.calls[2][1]).toMatchObject({ method: 'GET', credentials: 'include', signal: expect.any(AbortSignal) })
+  expect(fetch).toHaveBeenCalledTimes(4)
+  expect(fetch.mock.calls[3][1]).toMatchObject({ method: 'GET', credentials: 'include', signal: expect.any(AbortSignal) })
 
   await act(async () => completeList(Response.json([existing, application])))
 
@@ -255,6 +372,7 @@ it('refreshes the list in API order and recalculates every indicator after creat
 
 it('retries a failed refresh without submitting the successful creation again', async () => {
   fetch.mockResolvedValueOnce(Response.json([]))
+    .mockResolvedValueOnce(Response.json([]))
     .mockResolvedValueOnce(Response.json(application, { status: 201 }))
     .mockResolvedValueOnce(Response.json({}, { status: 500 }))
     .mockResolvedValueOnce(Response.json([application]))
@@ -274,7 +392,7 @@ it('retries a failed refresh without submitting the successful creation again', 
   await user.click(screen.getByRole('button', { name: i18n.t('applications.retry') }))
 
   expect(await screen.findByRole('table')).toBeDefined()
-  expect(fetch.mock.calls.map(([, options]) => options?.method)).toEqual(['GET', 'POST', 'GET', 'GET'])
+  expect(fetch.mock.calls.map(([, options]) => options?.method)).toEqual(['GET', 'GET', 'POST', 'GET', 'GET'])
 })
 
 it.each(['server', 'network'] as const)('retries a %s failure and shows loading until the retry completes', async (failure) => {

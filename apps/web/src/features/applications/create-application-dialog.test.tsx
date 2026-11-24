@@ -19,6 +19,221 @@ const application = {
   updatedAt: '2026-01-02T12:00:00.000Z',
 }
 
+const opportunity = {
+  id: 'opportunity-1',
+  title: 'Opportunity role',
+  company: 'Example company',
+  url: 'https://example.com/role',
+  archivedAt: null,
+  archiveReason: null,
+  createdAt: application.createdAt,
+  updatedAt: application.updatedAt,
+}
+
+it.each(['pt-BR', 'en'])('selects open opportunities, updates editable fields and clears them without changing date or zone in %s', async (language) => {
+  await i18n.changeLanguage(language)
+  const second = { ...opportunity, id: 'opportunity-2', title: 'Second role', company: null, url: null }
+  fetch.mockResolvedValueOnce(Response.json([opportunity, second, { ...opportunity, id: 'archived', archivedAt: application.createdAt }]))
+  const onCreated = vi.fn()
+  const user = userEvent.setup()
+  render(<CreateApplicationDialog open allowOpportunitySelection onClose={vi.fn()} onCreated={onCreated} />)
+  const select = await screen.findByRole<HTMLSelectElement>('combobox', { name: i18n.t('applications.opportunity') })
+  await screen.findByRole('option', { name: `${opportunity.title} · ${opportunity.company}` })
+  expect(select.value).toBe('')
+  expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual([
+    i18n.t('applications.noOpportunity'), `${opportunity.title} · ${opportunity.company}`, second.title,
+  ])
+  expect(fetch.mock.calls[0][1]).toMatchObject({ method: 'GET', credentials: 'include', signal: expect.any(AbortSignal) })
+  expect(new URL(String(fetch.mock.calls[0][0])).pathname).toBe('/opportunities')
+  select.focus()
+  for (const field of fields) {
+    await user.tab()
+    expect(document.activeElement).toBe(screen.getByLabelText(i18n.t(`applications.${field}`)))
+  }
+  fill('appliedAt', '2020-01-01')
+  fill('timeZone', 'Europe/London')
+
+  await user.selectOptions(select, opportunity.id)
+  expect(screen.getByLabelText<HTMLInputElement>(i18n.t('applications.title')).value).toBe(opportunity.title)
+  expect(screen.getByLabelText<HTMLInputElement>(i18n.t('applications.company')).value).toBe(opportunity.company)
+  expect(screen.getByLabelText<HTMLInputElement>(i18n.t('applications.url')).value).toBe(opportunity.url)
+  fill('title', 'Edited title')
+  await user.selectOptions(select, second.id)
+  expect(screen.getByLabelText<HTMLInputElement>(i18n.t('applications.title')).value).toBe(second.title)
+  expect(screen.getByLabelText<HTMLInputElement>(i18n.t('applications.company')).value).toBe('')
+  expect(screen.getByLabelText<HTMLInputElement>(i18n.t('applications.url')).value).toBe('')
+  await user.selectOptions(select, '')
+  for (const field of ['title', 'company', 'url'] as const) {
+    expect(screen.getByLabelText<HTMLInputElement>(i18n.t(`applications.${field}`)).value).toBe('')
+  }
+  expect(screen.getByLabelText<HTMLInputElement>(i18n.t('applications.appliedAt')).value).toBe('2020-01-01')
+  expect(screen.getByRole<HTMLSelectElement>('combobox', { name: i18n.t('applications.timeZone') }).value).toBe('Europe/London')
+
+  await user.selectOptions(select, opportunity.id)
+  fill('title', 'Edited title')
+  fill('company', 'Edited company')
+  fill('url', 'https://edited.example/role')
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.save') }))
+
+  expect(JSON.parse(fetch.mock.calls[1][1]?.body as string)).toEqual({ title: 'Edited title', company: 'Edited company', url: 'https://edited.example/role', appliedAt: '2020-01-01', timeZone: 'Europe/London' })
+  expect(onCreated).toHaveBeenCalledExactlyOnceWith(opportunity)
+  expect(select.value).toBe('')
+})
+
+it('returns to direct creation after clearing the opportunity selection', async () => {
+  fetch.mockResolvedValueOnce(Response.json([opportunity]))
+  const onCreated = vi.fn()
+  const user = userEvent.setup()
+  render(<CreateApplicationDialog open allowOpportunitySelection onClose={vi.fn()} onCreated={onCreated} />)
+  await screen.findByRole('option', { name: `${opportunity.title} · ${opportunity.company}` })
+  const select = screen.getByRole('combobox', { name: i18n.t('applications.opportunity') })
+
+  await user.selectOptions(select, opportunity.id)
+  await user.selectOptions(select, '')
+  fillRequired()
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.save') }))
+
+  expect(onCreated).toHaveBeenCalledExactlyOnceWith(undefined)
+  expect(JSON.parse(fetch.mock.calls[1][1]?.body as string)).toMatchObject({ title: application.title, company: null, url: null })
+})
+
+it('retains a selected draft after cancellation and allows direct creation if reloading opportunities fails', async () => {
+  fetch.mockResolvedValueOnce(Response.json([opportunity]))
+  const user = userEvent.setup()
+  const props = { open: true, allowOpportunitySelection: true, onClose: vi.fn(), onCreated: vi.fn() }
+  const { rerender } = render(<CreateApplicationDialog {...props} />)
+  await screen.findByRole('option', { name: `${opportunity.title} · ${opportunity.company}` })
+  const select = screen.getByRole<HTMLSelectElement>('combobox', { name: i18n.t('applications.opportunity') })
+  await user.selectOptions(select, opportunity.id)
+  fill('title', 'Cancelled draft')
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.cancel') }))
+  expect(props.onClose).toHaveBeenCalledOnce()
+  expect(fetch).toHaveBeenCalledTimes(1)
+  rerender(<CreateApplicationDialog {...props} open={false} />)
+  fetch.mockRejectedValueOnce(new Error('Network error'))
+  rerender(<CreateApplicationDialog {...props} />)
+  await screen.findByText(i18n.t('applications.opportunitiesFailed'))
+  expect(select.value).toBe(opportunity.id)
+  expect(screen.getByLabelText<HTMLInputElement>(i18n.t('applications.title')).value).toBe('Cancelled draft')
+
+  await user.selectOptions(select, '')
+  expect(select.value).toBe('')
+  fillRequired()
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.save') }))
+
+  expect(props.onCreated).toHaveBeenCalledExactlyOnceWith(undefined)
+})
+
+it.each(['missing', 'archived'] as const)('preserves every form value and continues as direct creation when the selected opportunity becomes %s', async (state) => {
+  fetch.mockResolvedValueOnce(Response.json([opportunity]))
+  const user = userEvent.setup()
+  const props = { open: true, allowOpportunitySelection: true, onClose: vi.fn(), onCreated: vi.fn() }
+  const { rerender } = render(<CreateApplicationDialog {...props} />)
+  await screen.findByRole('option', { name: `${opportunity.title} · ${opportunity.company}` })
+  const select = screen.getByRole<HTMLSelectElement>('combobox', { name: i18n.t('applications.opportunity') })
+  await user.selectOptions(select, opportunity.id)
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.cancel') }))
+  rerender(<CreateApplicationDialog {...props} open={false} />)
+  let complete!: (response: Response) => void
+  fetch.mockReturnValueOnce(new Promise<Response>((resolve) => { complete = resolve }))
+  rerender(<CreateApplicationDialog {...props} />)
+  const values = {
+    title: 'Manually edited title',
+    company: 'Manually edited company',
+    url: 'https://edited.example/job',
+    appliedAt: '2020-01-02',
+    timeZone: 'Europe/London',
+  }
+  for (const field of fields) {
+    fill(field, values[field])
+  }
+
+  await act(async () => complete(Response.json(
+    state === 'missing' ? [] : [{ ...opportunity, archivedAt: application.createdAt }],
+  )))
+
+  expect(select.value).toBe('')
+  for (const field of fields) {
+    expect(screen.getByLabelText<HTMLInputElement | HTMLSelectElement>(i18n.t(`applications.${field}`)).value).toBe(values[field])
+  }
+
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.save') }))
+
+  expect(JSON.parse(fetch.mock.calls[2][1]?.body as string)).toEqual(values)
+  expect(props.onCreated).toHaveBeenCalledExactlyOnceWith(undefined)
+})
+
+it.each(['loading', 'error', 'empty'] as const)('keeps direct creation available when opportunities are %s', async (state) => {
+  if (state === 'loading') {
+    fetch.mockReturnValueOnce(new Promise<Response>(() => {}))
+  } else {
+    fetch.mockResolvedValueOnce(state === 'error' ? new Response(null, { status: 500 }) : Response.json([]))
+  }
+  const onCreated = vi.fn()
+  const user = userEvent.setup()
+  render(<CreateApplicationDialog open allowOpportunitySelection onClose={vi.fn()} onCreated={onCreated} />)
+  const message = state === 'loading' ? 'opportunitiesLoading' : state === 'error' ? 'opportunitiesFailed' : 'opportunitiesEmpty'
+  expect(await screen.findByText(i18n.t(`applications.${message}`))).toBeDefined()
+  fillRequired()
+
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.save') }))
+
+  expect(onCreated).toHaveBeenCalledExactlyOnceWith(undefined)
+  expect(fetch.mock.calls[1][1]?.method).toBe('POST')
+})
+
+it('retries opportunity loading without losing a direct draft and aborts on close', async () => {
+  fetch.mockRejectedValueOnce(new Error('Network error'))
+  let complete!: (response: Response) => void
+  fetch.mockReturnValueOnce(new Promise<Response>((resolve) => { complete = resolve }))
+  const user = userEvent.setup()
+  const props = { open: true, allowOpportunitySelection: true, onClose: vi.fn(), onCreated: vi.fn() }
+  const { rerender } = render(<CreateApplicationDialog {...props} />)
+  await screen.findByText(i18n.t('applications.opportunitiesFailed'))
+  fill('title', 'Direct draft')
+
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.retry') }))
+  expect(screen.getByLabelText<HTMLInputElement>(i18n.t('applications.title')).value).toBe('Direct draft')
+  const signal = fetch.mock.calls[1][1]?.signal
+  rerender(<CreateApplicationDialog {...props} open={false} />)
+  expect(signal?.aborted).toBe(true)
+  await act(async () => complete(Response.json([opportunity])))
+  expect(screen.queryByRole('option', { name: `${opportunity.title} · ${opportunity.company}` })).toBeNull()
+})
+
+it('preserves selected opportunity and edits after failure, blocks duplicate submits and cancellation while saving', async () => {
+  fetch.mockResolvedValueOnce(Response.json([opportunity]))
+    .mockResolvedValueOnce(new Response(null, { status: 500 }))
+  const onCreated = vi.fn()
+  const user = userEvent.setup()
+  render(<CreateApplicationDialog open allowOpportunitySelection onClose={vi.fn()} onCreated={onCreated} />)
+  await screen.findByRole('option', { name: `${opportunity.title} · ${opportunity.company}` })
+  const select = screen.getByRole<HTMLSelectElement>('combobox', { name: i18n.t('applications.opportunity') })
+  await user.selectOptions(select, opportunity.id)
+  fill('title', '')
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.save') }))
+  expect(fetch).toHaveBeenCalledTimes(1)
+  fill('title', 'Retry title')
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.save') }))
+  expect(screen.getByRole('alert').textContent).toBe(i18n.t('applications.errors.createFailed'))
+  expect(onCreated).not.toHaveBeenCalled()
+  expect(select.value).toBe(opportunity.id)
+  expect(screen.getByLabelText<HTMLInputElement>(i18n.t('applications.title')).value).toBe('Retry title')
+  let complete!: (response: Response) => void
+  fetch.mockReturnValueOnce(new Promise<Response>((resolve) => { complete = resolve }))
+
+  fireEvent.submit(screen.getByRole('form'))
+  fireEvent.submit(screen.getByRole('form'))
+  const cancellation = new Event('cancel', { cancelable: true })
+  fireEvent(screen.getByRole('dialog'), cancellation)
+
+  expect(cancellation.defaultPrevented).toBe(true)
+  expect(select.disabled).toBe(true)
+  expect(fetch).toHaveBeenCalledTimes(3)
+  await act(async () => complete(Response.json(application, { status: 201 })))
+  expect(onCreated).toHaveBeenCalledExactlyOnceWith(opportunity)
+})
+
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-11-24T12:00:00Z'))
@@ -74,7 +289,7 @@ it('prefills missing optional opportunity fields as editable empty values', asyn
     company: null,
     url: null,
   })
-  expect(onCreated).toHaveBeenCalledExactlyOnceWith(application)
+  expect(onCreated).toHaveBeenCalledExactlyOnceWith(undefined)
 })
 
 it.each([
@@ -110,7 +325,7 @@ it.each([
 
   await act(async () => complete(Response.json(application, { status: 201 })))
 
-  expect(props.onCreated).toHaveBeenCalledExactlyOnceWith(application)
+  expect(props.onCreated).toHaveBeenCalledExactlyOnceWith(undefined)
   expect(date.value).toBe(nextDay)
   expect(screen.getByLabelText<HTMLSelectElement>(i18n.t('applications.timeZone')).value).toBe(timeZone)
 })
@@ -316,7 +531,7 @@ it('posts only accepted normalized fields once, blocks dismissal while pending a
 
   await act(async () => complete(Response.json(application, { status: 201 })))
 
-  expect(onCreated).toHaveBeenCalledExactlyOnceWith(application)
+  expect(onCreated).toHaveBeenCalledExactlyOnceWith(undefined)
   expect(form.getAttribute('aria-busy')).toBe('false')
   for (const field of ['title', 'company', 'url'] as const) {
     expect(screen.getByLabelText<HTMLInputElement>(i18n.t(`applications.${field}`)).value).toBe('')
@@ -367,7 +582,7 @@ it.each([400, 401, 500, 'network'] as const)('preserves all values after a %s fa
     appliedAt: application.appliedAt,
     timeZone: application.timeZone,
   })
-  expect(onCreated).toHaveBeenCalledExactlyOnceWith(application)
+  expect(onCreated).toHaveBeenCalledExactlyOnceWith(undefined)
 })
 
 it.each([

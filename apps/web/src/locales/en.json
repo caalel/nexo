@@ -24,6 +24,12 @@
     "emptyApplications": "No applications to display."
   },
   "applications": {
+    "opportunity": "Opportunity",
+    "noOpportunity": "No opportunity",
+    "opportunityHelp": "Select an opportunity to fill in the details automatically.",
+    "opportunitiesLoading": "Loading opportunities. You can fill in the application directly.",
+    "opportunitiesEmpty": "No open opportunities available. You can fill in the application directly.",
+    "opportunitiesFailed": "Could not load opportunities. You can fill in the application directly.",
     "new": "New application",
     "createFirst": "Create your first application",
     "createDescription": "Record a job you have applied for. The initial status will be “Awaiting response”.",

@@ -24,6 +24,12 @@
     "emptyApplications": "Nenhuma candidatura para exibir."
   },
   "applications": {
+    "opportunity": "Oportunidade",
+    "noOpportunity": "Nenhuma oportunidade",
+    "opportunityHelp": "Selecione uma oportunidade para preencher os dados automaticamente.",
+    "opportunitiesLoading": "Carregando oportunidades. Você pode preencher a candidatura diretamente.",
+    "opportunitiesEmpty": "Nenhuma oportunidade aberta disponível. Você pode preencher a candidatura diretamente.",
+    "opportunitiesFailed": "Não foi possível carregar as oportunidades. Você pode preencher a candidatura diretamente.",
     "new": "Nova candidatura",
     "createFirst": "Cadastrar primeira candidatura",
     "createDescription": "Registre uma vaga à qual você se candidatou. O status inicial será “Aguardando retorno”.",

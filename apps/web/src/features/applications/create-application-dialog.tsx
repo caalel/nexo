@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavigationIcon } from '../../layouts/navigation-icon'
-import { createApplication, type Application } from './applications-api'
+import { listOpportunities, type Opportunity } from '../opportunities/opportunities-api'
+import { createApplication } from './applications-api'
 
 type Field = 'title' | 'url' | 'company' | 'appliedAt' | 'timeZone'
 
@@ -11,13 +12,14 @@ type Errors = Partial<Record<Field | 'form', ErrorKey>>
 
 interface CreateApplicationDialogProps {
   open: boolean
+  allowOpportunitySelection?: boolean
   opportunity?: {
     title: string
     company: string | null
     url: string | null
   }
   onClose: () => void
-  onCreated: (application: Application) => void
+  onCreated: (opportunity?: Opportunity) => void
 }
 
 function currentCalendarDate(timeZone: string) {
@@ -45,14 +47,26 @@ function defaultValues() {
   }
 }
 
-export function CreateApplicationDialog({ open, opportunity, onClose, onCreated }: CreateApplicationDialogProps) {
+export function CreateApplicationDialog({ open, opportunity, allowOpportunitySelection = false, onClose, onCreated }: CreateApplicationDialogProps) {
   const { t } = useTranslation()
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
-  const [values, setValues] = useState(() => ({
-    ...defaultValues(),
-    ...(opportunity && { title: opportunity.title, company: opportunity.company ?? '', url: opportunity.url ?? '' }),
+  const opportunityId = useId()
+  const [opportunities, setOpportunities] = useState<Opportunity[]>([])
+  const [opportunitiesStatus, setOpportunitiesStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [opportunitiesAttempt, setOpportunitiesAttempt] = useState(0)
+  const [form, setForm] = useState(() => ({
+    values: {
+      ...defaultValues(),
+      ...(opportunity && { title: opportunity.title, company: opportunity.company ?? '', url: opportunity.url ?? '' }),
+    },
+    selectedOpportunity: null as Opportunity | null,
   }))
+  const { values, selectedOpportunity } = form
+  const showOpportunitySelection = allowOpportunitySelection && !opportunity
+  const selectableOpportunities = opportunitiesStatus === 'ready'
+    ? opportunities
+    : selectedOpportunity ? [selectedOpportunity] : []
   const [timeZones] = useState(() => {
     const available = Intl.supportedValuesOf('timeZone')
     const detected = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -86,8 +100,58 @@ export function CreateApplicationDialog({ open, opportunity, onClose, onCreated 
     }
   }, [open])
 
+  useEffect(() => {
+    if (!open || !showOpportunitySelection) {
+      return
+    }
+
+    const controller = new AbortController()
+    void listOpportunities(controller.signal).then((data) => {
+      if (!controller.signal.aborted) {
+        const available = data.filter((item) => item.archivedAt === null)
+        setOpportunities(available)
+        setForm((current) => {
+          if (current.selectedOpportunity && !available.some((item) => item.id === current.selectedOpportunity?.id)) {
+            return {
+              ...current,
+              selectedOpportunity: null,
+            }
+          }
+
+          return current
+        })
+        setOpportunitiesStatus('ready')
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) {
+        setOpportunitiesStatus('error')
+      }
+    })
+
+    return () => controller.abort()
+  }, [open, showOpportunitySelection, opportunitiesAttempt])
+
+  function close() {
+    setOpportunitiesStatus('loading')
+    onClose()
+  }
+
+  function selectOpportunity(id: string) {
+    const selected = opportunities.find((item) => item.id === id) ?? null
+    setForm((current) => ({
+      selectedOpportunity: selected,
+      values: {
+        ...current.values,
+        title: selected?.title ?? '',
+        company: selected?.company ?? '',
+        url: selected?.url ?? '',
+      },
+    }))
+    setErrors((current) => ({ ...current, title: undefined, company: undefined, url: undefined, form: undefined }))
+  }
+
   function update(field: Field, value: string) {
-    setValues((current) => ({ ...current, [field]: value }))
+    setForm((current) => ({ ...current, values: { ...current.values, [field]: value } }))
     setErrors((current) => ({ ...current, [field]: undefined, form: undefined }))
   }
 
@@ -160,9 +224,10 @@ export function CreateApplicationDialog({ open, opportunity, onClose, onCreated 
     setPending(true)
 
     try {
-      const application = await createApplication({ title, url, company, appliedAt, timeZone })
-      setValues(defaultValues())
-      onCreated(application)
+      await createApplication({ title, url, company, appliedAt, timeZone })
+      setForm({ values: defaultValues(), selectedOpportunity: null })
+      setOpportunitiesStatus('loading')
+      onCreated(selectedOpportunity ?? undefined)
     } catch {
       setErrors({ form: 'createFailed' })
     } finally {
@@ -180,7 +245,7 @@ export function CreateApplicationDialog({ open, opportunity, onClose, onCreated 
         if (pending) {
           event.preventDefault()
         } else {
-          onClose()
+          close()
         }
       }}
       className="fixed inset-0 m-auto max-h-11/12 w-11/12 max-w-lg overflow-y-auto rounded-xl border border-nexo-border bg-nexo-surface p-5 text-nexo-text shadow-sm backdrop:bg-nexo-overlay sm:p-6"
@@ -196,7 +261,7 @@ export function CreateApplicationDialog({ open, opportunity, onClose, onCreated 
         </div>
         <button
           type="button"
-          onClick={onClose}
+          onClick={close}
           disabled={pending}
           aria-label={t('applications.close')}
           className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-nexo-muted transition-colors duration-150 enabled:hover:bg-nexo-surface-muted enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
@@ -212,7 +277,57 @@ export function CreateApplicationDialog({ open, opportunity, onClose, onCreated 
         aria-label={t('applications.new')}
         aria-busy={pending}
       >
-        {(['title', 'url', 'company', 'appliedAt', 'timeZone'] as const).map((field) => {
+        {showOpportunitySelection && (
+          <>
+            <div className="grid min-w-0 gap-2">
+              <div className="flex items-center justify-between gap-3">
+                <label htmlFor={opportunityId} className="text-sm font-medium">{t('applications.opportunity')}</label>
+                <span className="text-xs text-nexo-muted">{t('applications.optional')}</span>
+              </div>
+              <select
+                id={opportunityId}
+                value={selectedOpportunity?.id ?? ''}
+                onChange={(event) => selectOpportunity(event.target.value)}
+                disabled={pending || selectableOpportunities.length === 0}
+                aria-describedby={`${opportunityId}-help ${opportunityId}-status`}
+                aria-busy={opportunitiesStatus === 'loading'}
+                className="h-11 w-full min-w-0 rounded-lg border border-nexo-border-control bg-nexo-surface px-3.5 text-sm text-nexo-text enabled:hover:border-nexo-border-hover focus-visible:border-nexo-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:bg-nexo-surface-muted disabled:text-nexo-muted"
+              >
+                <option value="">{t('applications.noOpportunity')}</option>
+                {selectableOpportunities.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.company ? `${item.title} · ${item.company}` : item.title}
+                  </option>
+                ))}
+              </select>
+              <p id={`${opportunityId}-help`} className="text-xs leading-relaxed text-nexo-muted">
+                {t('applications.opportunityHelp')}
+              </p>
+              <div id={`${opportunityId}-status`}>
+                {opportunitiesStatus === 'loading' && <p role="status" className="text-xs text-nexo-muted">{t('applications.opportunitiesLoading')}</p>}
+                {opportunitiesStatus === 'ready' && opportunities.length === 0 && <p role="status" className="text-xs text-nexo-muted">{t('applications.opportunitiesEmpty')}</p>}
+                {opportunitiesStatus === 'error' && (
+                  <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-nexo-error">
+                    <p>{t('applications.opportunitiesFailed')}</p>
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => {
+                        setOpportunitiesStatus('loading')
+                        setOpportunitiesAttempt((current) => current + 1)
+                      }}
+                      className="cursor-pointer rounded-sm font-medium text-nexo-action hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:text-nexo-muted"
+                    >
+                      {t('applications.retry')}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+            <hr className="border-nexo-border/30" />
+          </>
+        )}
+        {(['title', 'company', 'url', 'appliedAt', 'timeZone'] as const).map((field) => {
           const optional = field === 'url' || field === 'company'
 
           return (
@@ -276,7 +391,7 @@ export function CreateApplicationDialog({ open, opportunity, onClose, onCreated 
         <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             disabled={pending}
             className="min-h-11 min-w-0 cursor-pointer rounded-lg border border-nexo-border-control bg-nexo-surface px-4 py-2 text-center text-sm font-medium text-nexo-text transition-colors duration-150 enabled:hover:bg-nexo-surface-muted enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
           >

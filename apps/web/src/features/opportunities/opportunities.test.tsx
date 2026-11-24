@@ -37,6 +37,7 @@ async function startApplication() {
   const user = userEvent.setup()
   render(<App />, { wrapper: BrowserRouter })
   await user.click(await screen.findByRole('button', { name: i18n.t('opportunities.registerApplication') }))
+  expect(screen.queryByRole('combobox', { name: i18n.t('applications.opportunity') })).toBeNull()
   return user
 }
 

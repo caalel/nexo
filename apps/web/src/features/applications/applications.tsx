@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { listApplications, type Application, type ApplicationStatus } from './applications-api'
 import { CreateApplicationDialog } from './create-application-dialog'
+import { ApplicationOpportunityActions } from '../opportunities/application-opportunity-actions'
+import type { Opportunity } from '../opportunities/opportunities-api'
 
 const statusPresentation = {
   AWAITING_RESPONSE: {
@@ -40,6 +42,7 @@ export function Applications() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
   const [creating, setCreating] = useState(false)
+  const [createdApplicationTarget, setCreatedApplicationTarget] = useState<Opportunity | null>(null)
   const indicators = [
     { key: 'total', count: applications.length, marker: 'bg-nexo-muted' },
     {
@@ -80,8 +83,9 @@ export function Applications() {
     return () => controller.abort()
   }, [attempt])
 
-  function created() {
+  function created(opportunity?: Opportunity) {
     setCreating(false)
+    setCreatedApplicationTarget(opportunity ?? null)
     setStatus('loading')
     setAttempt((current) => current + 1)
   }
@@ -246,7 +250,13 @@ export function Applications() {
         </div>
       )}
 
-      <CreateApplicationDialog open={creating} onClose={() => setCreating(false)} onCreated={created} />
+      <CreateApplicationDialog open={creating} allowOpportunitySelection onClose={() => setCreating(false)} onCreated={created} />
+      {createdApplicationTarget && (
+        <ApplicationOpportunityActions
+          opportunity={createdApplicationTarget}
+          onClose={() => setCreatedApplicationTarget(null)}
+        />
+      )}
     </>
   )
 }
