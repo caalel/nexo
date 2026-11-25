@@ -1,6 +1,6 @@
 # Nexo design system
 
-This is the permanent reference for Nexo interfaces. Consult it before changing visual components, styles, or tokens. Component descriptions reflect the current frontend; recommendations explicitly marked as guidance for new UI apply when extending it. Preserve routes, data contracts, business rules, translations, and established interactions when changing presentation.
+This is the permanent reference for Nexo's visual identity, interface composition, accessibility, interaction patterns, and visual implementation and validation conventions. Consult it before changing visual components, styles, or tokens. Component descriptions reflect the current frontend; recommendations explicitly marked as guidance for new UI apply when extending it. Business rules, API contracts, and data processing belong outside this guide.
 
 ## 1. Identity and visual principles
 
@@ -44,9 +44,9 @@ The single source of color values is `apps/web/src/index.css`, using Tailwind v4
 | `success-soft` | `#E8EDDD` | Positive badge background. |
 | `error` | `#A83232` | Validation/request errors and destructive action fill. |
 | `error-hover` | `#8E2929` | Enabled destructive hover and pressed fill. |
-| `error-soft` | `#F7E7E3` | Available for future contained error feedback; current forms use inline error text. |
-| `warning` | `#7A551C` | Available for future actionable caution, not ordinary waiting. |
-| `warning-soft` | `#F4EBD7` | Available for future warning backgrounds. |
+| `error-soft` | `#F7E7E3` | Soft background for contained error feedback. |
+| `warning` | `#7A551C` | Text and icons for actionable caution; ordinary waiting uses neutral colors. |
+| `warning-soft` | `#F4EBD7` | Soft background for actionable caution. |
 | `overlay` | `rgb(31 27 22 / 40%)` | Native modal backdrop. |
 
 Equal values do not imply interchangeable roles: `on-action` is not a page background role, and `focus` is separate from action styling. Use documented soft backgrounds rather than arbitrary opacity recipes for readable states. Existing decorative borders may use token opacity; inactive badges specifically use `border/60`.
@@ -105,13 +105,13 @@ The shell fills available document width, with shrinkable flex descendants and n
 
 Desktop navigation begins at `md` (48rem), with `w-60` expanded and `w-20` collapsed sidebar widths. Keep the CSS breakpoint and `matchMedia` condition aligned. Active links have a 2px terracotta left border, stronger main text, and no filled-button background or shadow. Inactive links reserve the same border space. Icons are neutral and thin.
 
-The mobile header opens a native modal navigation panel, `w-72 max-w-full`, over the warm overlay. Preserve collapse persistence, accessible link names, `aria-current`, focus styling, language controls, sign-out errors, and mobile close/navigation behavior. The sidebar footer has a subtle horizontal rule and a selected `PT`/`EN` identifier that remains visible when collapsed. Never add application counters to sidebar links.
+The mobile header opens a native modal navigation panel, `w-72 max-w-full`, over the warm overlay. Preserve accessible link names, `aria-current`, focus styling, language controls, visible sign-out errors, and mobile close/navigation behavior. The sidebar footer has a subtle horizontal rule and a selected `PT`/`EN` identifier that remains visible when collapsed. Never add application counters to sidebar links.
 
 The language selector uses a menu with radio-style selection and keyboard navigation. Its shared popup has a small shadow and a neutral selected background. Its page variant is a compact bordered control; sidebar variants remain integrated into navigation rather than becoming independent cards.
 
 ## 5. Controls and forms
 
-Reuse `AuthField` for authentication fields. Opportunity dialogs keep their existing field structures and validation. There is no generic button/form component library: align existing Tailwind patterns without introducing abstractions for styling alone.
+Reuse `AuthField` for authentication fields. Opportunity dialogs use the established labeled field layout. There is no generic button/form component library: align existing Tailwind patterns without introducing abstractions for styling alone.
 
 ### Buttons
 
@@ -131,18 +131,18 @@ Dialog close buttons are 40px (`size-10`) and have a neutral hover/disabled trea
 
 - Single-line fields: `h-11 w-full rounded-lg`, `surface` fill, `px-3.5 text-sm`, readable opaque placeholder, `border-control` boundary.
 - Enabled valid fields: `border-hover` on hover and `focus` border on keyboard focus. Error fields retain the red error border while the outer focus outline remains visible.
-- Textareas: same surface, radius, typography, border, and interaction colors; `px-3.5 py-3`, vertical resizing, existing row/content constraints. The archive textarea starts at three rows.
+- Textareas: same surface, radius, typography, border, and interaction colors; `px-3.5 py-3` and vertical resizing. The archive textarea starts at three rows.
 - Labels use `text-sm font-medium`; field groups use `gap-2`, forms `gap-4`. Optional markers and character counts use secondary `text-xs` copy.
 - Disabled fields use `surface-muted` and `muted` text without lowering the opacity of the entire form.
-- Keep visible labels, input types, autocomplete, required/optional semantics, password visibility behavior, field-error associations, and validation rules. Never replace a label with a placeholder.
+- Keep visible labels, input types, autocomplete, required/optional semantics, password visibility behavior, and field-error associations. Never replace a label with a placeholder.
 
-Application creation uses a native time zone `select` with alphabetically sorted IANA identifiers. Options come from `Intl.supportedValuesOf('timeZone')`, including the valid detected device zone when missing from that list. The device zone is selected automatically. The control follows the same 44px field dimensions and border/focus/error/disabled contract. Native keyboard selection is preserved. The language menu is not a generic form select.
+The time zone selector uses a native `select` with the same 44px field dimensions, shrinkable width, surface, typography, and border/focus/error/disabled treatment as other fields. Keep its visible label, associated help/error text, and native keyboard selection. The language menu is not a generic form select.
 
 An optional context selector at the start of a dialog form uses the same native select treatment, with helper text below it and a `border-nexo-border/30` separator before the detail fields.
 
 ## 6. Dialogs
 
-Create, edit, archive, and delete opportunity dialogs share the same visual structure:
+Application edit/delete dialogs and create, edit, archive, and delete opportunity dialogs share the same visual structure:
 
 1. Native `dialog` with a surface background, `rounded-xl`, thin structural border, `shadow-sm`, and `overlay` backdrop without blur.
 2. `w-11/12 max-w-lg max-h-11/12 overflow-y-auto`, centered in the viewport. Padding is `p-5 sm:p-6`.
@@ -150,37 +150,39 @@ Create, edit, archive, and delete opportunity dialogs share the same visual stru
 4. Content uses existing forms and `gap-4`, with inline field/request errors.
 5. Footer uses `gap-3 pt-2`, stacked in `flex-col-reverse` on small screens and right-aligned in a row at `sm`. This puts the primary action above Cancel on mobile while preserving existing DOM/tab order.
 
-The post-creation action dialog uses the same shell and header, with full-width buttons stacked in `flex-col gap-3 pt-2` at all breakpoints. Place the filled primary action first, followed by outlined alternatives. The destructive alternative uses `text-nexo-error` without a destructive fill.
+Action-choice dialogs use the same shell and header, with full-width buttons stacked in `flex-col gap-3 pt-2` at all breakpoints. Place the filled primary action first, followed by outlined alternatives. The destructive alternative uses `text-nexo-error` without a destructive fill.
 
-Keep title/description associations, native modal opening, body scroll restoration, pending close guards, and existing callbacks. Do not replace native dialog behavior or silently alter which actions are blocked while pending. Browser-based focus containment/restoration and mobile keyboard behavior require manual validation; jsdom tests model modal visibility rather than a complete native layout/focus engine.
+Keep title/description associations, native modal opening, body scroll restoration, and pending close guards. Do not replace native dialog behavior or silently alter which actions are blocked while pending. Browser-based focus containment/restoration and mobile keyboard behavior require manual validation; jsdom tests model modal visibility rather than a complete native layout/focus engine.
+
+The application detail header pairs a secondary Edit button with a 44px ellipsis menu trigger. On mobile, the actions follow the wrapping title/company block and Edit fills the available width; at `sm`, actions sit beside the heading. The menu uses a quiet surface, structural border, small shadow, wrapping labels, and a destructive text action for deletion. Preserve `aria-haspopup`, expanded state, named menu/items, arrow/Home/End navigation, Escape focus restoration, and dismissal on outside interaction or focus leaving the menu and its trigger. Opening a confirmation first closes the menu and anchors focus restoration to its trigger. Edit initially focuses the title field; destructive confirmation initially focuses Cancel. Dialogs keep drafts and visible error feedback after a failed submission and block dismissal and repeated submission while pending.
 
 ## 7. Content components and feedback
 
 ### Application badges
 
-These are informational labels, not disabled controls. Preserve status translations, API enums, indicator calculations, and grouping:
+Use localized status labels with the following visual treatments. Informational labels must remain distinguishable from disabled controls:
 
-| Status | Treatment | Summary group |
-| --- | --- | --- |
-| `AWAITING_RESPONSE` | `surface-muted`, muted text, medium weight. | Open |
-| `IN_PROGRESS` | Same neutral treatment. | Open |
-| `OFFER_RECEIVED` | `success-soft`, olive text, medium weight. | Offers |
-| `HIRED` | Same olive treatment plus a small decorative check. | Closed |
-| `REJECTED` | No fill, `border/60`, opaque `inactive` text, normal weight. | Closed |
-| `WITHDRAWN` | Same inactive appearance. | Closed |
-| `NO_RESPONSE` | Same inactive appearance. | Closed |
+| Status | Treatment |
+| --- | --- |
+| `AWAITING_RESPONSE` | `surface-muted`, muted text, medium weight. |
+| `IN_PROGRESS` | Same neutral treatment. |
+| `OFFER_RECEIVED` | `success-soft`, olive text, medium weight. |
+| `HIRED` | Same olive treatment plus a small decorative check. |
+| `REJECTED` | No fill, `border/60`, opaque `inactive` text, normal weight. |
+| `WITHDRAWN` | Same inactive appearance. |
+| `NO_RESPONSE` | Same inactive appearance. |
 
-Badges use `rounded-full px-2.5 py-1 text-xs`, aligned icon/text with `gap-1.5`. Do not apply the inactive appearance to a hire just because it belongs to the closed group. Rejection/withdrawal are domain outcomes rather than system errors.
+Badges use `rounded-full px-2.5 py-1 text-xs`, aligned icon/text with `gap-1.5`. Hiring uses the positive palette. Rejection and withdrawal use the inactive palette rather than the error palette.
 
-Share semantic color definitions and status translations, not complete component styles. In `application-status.ts`, `statusPresentation` maps each status to its summary group and semantic tone (`neutral`, `positive`, or `inactive`); `statusColors` defines only background and text colors for those tones. Summary grouping remains independent of tone: hiring is closed and positive. Each component owns its border, font weight, spacing, shape, and markup.
+Share semantic background and text color definitions for `neutral`, `positive`, and `inactive` tones, not complete component styles. Each component owns its border, font weight, spacing, shape, and markup, while keeping status labels localized.
 
-The application list keeps the compact capsule treatment in `ApplicationStatusBadge`: inactive badges have no fill, use `border-nexo-border/60`, and retain normal weight; other badges use their tone's background and medium weight. The detail page uses the separate `ApplicationStatusIndicator`: `rounded-md`, `px-3 py-2 text-sm`, `gap-2`, a subtle structural border, and a `size-1.5` circular marker before the label. It uses its tone's background and text colors directly, including `surface` behind `inactive` text to preserve its approved contrast. Detail borders use `border-nexo-border/60` with normal weight for inactive tones, or `border-nexo-border` with medium weight otherwise; never apply both border colors to the same element. The marker inherits the status text color and is decorative (`aria-hidden="true"`); all statuses use it, including hiring, without the list's check icon. Detail labels may wrap within the available width. This indicator is informational: no chevron, button/select semantics, tab stop, hover action, or dropdown. Its quiet border does not need to identify an interactive control.
+The application list keeps the compact capsule treatment in `ApplicationStatusBadge`: inactive badges have no fill, use `border-nexo-border/60`, and retain normal weight; other badges use their tone's background and medium weight. The detail page uses the separate `ApplicationStatusIndicator`: `rounded-md`, `px-3 py-2 text-sm`, `gap-2`, a subtle structural border, and a `size-1.5` circular marker before the label. It uses its tone's background and text colors directly, including `surface` behind `inactive` text to preserve its approved contrast. Detail borders use `border-nexo-border/60` with normal weight for inactive tones, or `border-nexo-border` with medium weight otherwise; never apply both border colors to the same element. The marker inherits the status text color and is decorative (`aria-hidden="true"`); all statuses use it, including hiring, without the list's check icon. Detail labels may wrap within the available width. Informational status indicators use text semantics without a tab stop, hover action, or dropdown; their quiet border is decorative rather than a control boundary.
 
 ### Tables and indicators
 
 The application table uses a full-width, shrinkable, max-width-constrained overflow region. Allow horizontal scrolling there only when intrinsic table content needs it; never make the whole page scroll sideways. Keep table semantics, named region, keyboard focus, headers, soft horizontal separators, and comfortable cell padding (`px-4`, `sm:px-6`, row padding around 12-16px).
 
-Below `sm`, the date is shown under the company instead of in a separate column. Badges keep their labels on one line; titles/company content can wrap anywhere. Application indicators use two grid columns and four at `lg`, shrinkable cards, wrapping labels, and display numerals. Dashboard counts currently show dashes; do not invent real data or sample totals.
+Below `sm`, the date is shown under the company instead of in a separate column. Badges keep their labels on one line; titles/company content can wrap anywhere. Application indicators use two grid columns and four at `lg`, shrinkable cards, wrapping labels, and display numerals.
 
 When an application has a job URL, its first table cell shows a hostname link below the company/date metadata. It follows the opportunity link treatment: external-link icon, muted text with action-colored hover, visible keyboard focus, and a localized accessible name announcing a new tab. The full URL is preserved in the destination with `target="_blank"` and `rel="noopener noreferrer"`. Long hostnames can wrap without adding a table column.
 
@@ -210,9 +212,9 @@ Positive outcomes can use olive; ordinary success/information may remain neutral
 
 ## 9. Internationalization
 
-Portuguese and English are supported through the existing i18n setup. Use translation keys rather than concatenated translated sentences. Language autonyms and `PT`/`EN` identifiers are defined by `LanguageSelector` metadata; preserve its shared behavior.
+Portuguese and English are supported through the existing i18n setup. Use translation keys rather than concatenated translated sentences. The language selector uses language autonyms and `PT`/`EN` identifiers; preserve accessible names and selection feedback.
 
-Allow translated button/label text to expand without truncation or global overflow. Check optional markers, dialog descriptions containing long titles, validation messages, status badges, and narrow-screen action groups in both languages. Use existing locale-aware date formatting; do not change timezone/domain semantics as part of typography. Keep technical identifiers and source/documentation in English.
+Allow translated button/label text to expand without truncation or global overflow. Check optional markers, dialog descriptions containing long titles, validation messages, status badges, and narrow-screen action groups in both languages. Use locale-aware date presentation. Keep technical identifiers and source/documentation in English.
 
 ## 10. Implementation and verification conventions
 
@@ -220,6 +222,6 @@ Allow translated button/label text to expand without truncation or global overfl
 - Prefer default Tailwind sizes, spacing, radii, and breakpoints. Preserve approved exceptions such as the wordmark's 28px sidebar size. Explain any new arbitrary utility value in the handoff.
 - Reuse suitable components; extract a shared primitive only for a current repeated responsibility. Similar classes alone do not require architectural changes. Keep each `className` utility string on one line.
 - Consult this guide and inspect existing consumers before changing shared styles. Preserve approved navigation and badge treatments unless the task explicitly changes them.
-- Validate visual-only edits with existing CLI tests, lint, TypeScript, build, encoding review, and `git diff --check`; do not add artificial class-name tests. Behavioral changes follow the repository's RED/GREEN requirements.
+- Validate visual-only edits with existing CLI tests, lint, TypeScript, build, encoding review, and `git diff --check`; do not add artificial class-name tests.
 - Automated tests using jsdom do not prove layout, responsiveness, native focus behavior, or visual fidelity. Under `AGENTS.md`, visual inspection and manual flows belong exclusively to the user; agents must not open browsers, use DevTools/visual automation, or capture screenshots.
 - Hand off a focused manual review covering 320/375/768px and desktop, both languages, zoom, keyboard focus, long content, and relevant normal/pending/disabled/error states. Keep this guide aligned with actual component behavior when a design decision changes.

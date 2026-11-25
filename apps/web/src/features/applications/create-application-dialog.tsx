@@ -3,12 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { NavigationIcon } from '../../layouts/navigation-icon'
 import { listOpportunities, type Opportunity } from '../opportunities/opportunities-api'
 import { createApplication } from './applications-api'
+import { ApplicationFields } from './application-fields'
+import { currentCalendarDate, validateApplication, type ApplicationFieldErrors } from './application-validation'
 
 type Field = 'title' | 'url' | 'company' | 'appliedAt' | 'timeZone'
 
-type ErrorKey = 'titleRequired' | 'titleLong' | 'companyLong' | 'urlInvalid' | 'urlLong' | 'appliedAtInvalid' | 'timeZoneInvalid' | 'createFailed'
-
-type Errors = Partial<Record<Field | 'form', ErrorKey>>
+type Errors = ApplicationFieldErrors & { form?: 'createFailed' }
 
 interface CreateApplicationDialogProps {
   open: boolean
@@ -20,19 +20,6 @@ interface CreateApplicationDialogProps {
   }
   onClose: () => void
   onCreated: (opportunity?: Opportunity) => void
-}
-
-function currentCalendarDate(timeZone: string) {
-  const formatter = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    calendar: 'gregory',
-    numberingSystem: 'latn',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  })
-  const parts = Object.fromEntries(formatter.formatToParts(new Date()).map((part) => [part.type, part.value]))
-  return `${parts.year}-${parts.month}-${parts.day}`
 }
 
 function defaultValues() {
@@ -161,53 +148,7 @@ export function CreateApplicationDialog({ open, opportunity, allowOpportunitySel
       return
     }
 
-    const title = values.title.trim()
-    const url = values.url.trim() || null
-    const company = values.company.trim() || null
-    const { appliedAt, timeZone } = values
-    const nextErrors: Errors = {}
-
-    if (!title) {
-      nextErrors.title = 'titleRequired'
-    } else if (title.length > 200) {
-      nextErrors.title = 'titleLong'
-    }
-
-    if (url !== null) {
-      const parsed = URL.canParse(url) ? new URL(url) : null
-      if (url.length > 2048) {
-        nextErrors.url = 'urlLong'
-      } else if (!parsed || !['http:', 'https:'].includes(parsed.protocol) || !/^https?:\/\//i.test(url)) {
-        nextErrors.url = 'urlInvalid'
-      }
-    }
-
-    if (company !== null && company.length > 200) {
-      nextErrors.company = 'companyLong'
-    }
-
-    let today: string | undefined
-    try {
-      if (!timeZones.includes(timeZone)) {
-        throw new RangeError('Invalid IANA time zone')
-      }
-
-      today = currentCalendarDate(timeZone)
-    } catch {
-      nextErrors.timeZone = 'timeZoneInvalid'
-    }
-
-    // Compare calendar days in the supplied zone; appliedAt is never a local timestamp.
-    const date = new Date(`${appliedAt}T00:00:00.000Z`)
-    if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(appliedAt)
-      || appliedAt.startsWith('0000-')
-      || Number.isNaN(date.getTime())
-      || date.toISOString().slice(0, 10) !== appliedAt
-      || (today !== undefined && appliedAt > today)
-    ) {
-      nextErrors.appliedAt = 'appliedAtInvalid'
-    }
+    const { input, errors: nextErrors } = validateApplication(values, timeZones)
 
     setErrors(nextErrors)
     const invalid = (Object.keys(nextErrors) as Field[])[0]
@@ -224,7 +165,7 @@ export function CreateApplicationDialog({ open, opportunity, allowOpportunitySel
     setPending(true)
 
     try {
-      await createApplication({ title, url, company, appliedAt, timeZone })
+      await createApplication(input)
       setForm({ values: defaultValues(), selectedOpportunity: null })
       setOpportunitiesStatus('loading')
       onCreated(selectedOpportunity ?? undefined)
@@ -327,64 +268,33 @@ export function CreateApplicationDialog({ open, opportunity, allowOpportunitySel
             <hr className="border-nexo-border/30" />
           </>
         )}
-        {(['title', 'company', 'url', 'appliedAt', 'timeZone'] as const).map((field) => {
-          const optional = field === 'url' || field === 'company'
-
-          return (
-            <div key={field} className="grid gap-2">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-1">
-                  <label htmlFor={`application-${field}`} className="text-sm font-medium">
-                    {t(`applications.${field}`)}
-                  </label>
-                  {!optional && <span aria-hidden="true" className="text-nexo-action">*</span>}
-                </div>
-                {optional && <span className="text-xs text-nexo-muted">{t('applications.optional')}</span>}
-              </div>
-              {field === 'timeZone' ? (
-                <select
-                  id="application-timeZone"
-                  name="application-timeZone"
-                  required
-                  value={values.timeZone}
-                  onChange={(event) => update('timeZone', event.target.value)}
-                  disabled={pending}
-                  aria-invalid={Boolean(errors.timeZone)}
-                  aria-describedby={errors.timeZone ? 'application-timeZone-help application-timeZone-error' : 'application-timeZone-help'}
-                  className={`h-11 w-full min-w-0 rounded-lg border bg-nexo-surface px-3.5 text-sm text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:bg-nexo-surface-muted disabled:text-nexo-muted ${errors.timeZone ? 'border-nexo-error' : 'border-nexo-border-control enabled:hover:border-nexo-border-hover focus-visible:border-nexo-focus'}`}
-                >
-                  <option value="" disabled>{t('applications.timeZoneSelect')}</option>
-                  {timeZones.map((zone) => (
-                    <option key={zone} value={zone}>{zone}</option>
-                  ))}
-                </select>
-              ) : <input
-                id={`application-${field}`}
-                name={`application-${field}`}
-                type={field === 'appliedAt' ? 'date' : field === 'url' ? 'url' : 'text'}
-                required={!optional}
-                autoComplete="off"
-                value={values[field]}
-                placeholder={field === 'appliedAt' ? undefined : t(`applications.${field}Placeholder`)}
-                onChange={(event) => update(field, event.target.value)}
-                disabled={pending}
-                aria-invalid={Boolean(errors[field])}
-                aria-describedby={errors[field] ? `application-${field}-error` : undefined}
-                className={`h-11 w-full min-w-0 rounded-lg border bg-nexo-surface px-3.5 text-sm text-nexo-text transition-colors duration-150 placeholder:text-nexo-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none ${errors[field] ? 'border-nexo-error' : 'border-nexo-border-control enabled:hover:border-nexo-border-hover focus-visible:border-nexo-focus'}`}
-              />}
-              {field === 'timeZone' && (
-                <p id="application-timeZone-help" className="text-xs leading-relaxed text-nexo-muted">
-                  {t('applications.timeZoneHelp')}
-                </p>
-              )}
-              {errors[field] && (
-                <p id={`application-${field}-error`} role="alert" className="text-xs text-nexo-error">
-                  {t(`applications.errors.${errors[field]}`)}
-                </p>
-              )}
-            </div>
-          )
-        })}
+        <ApplicationFields prefix="application" values={values} errors={errors} pending={pending} onChange={update} />
+        <div className="grid gap-2">
+          <div className="flex items-center gap-1">
+            <label htmlFor="application-timeZone" className="text-sm font-medium">{t('applications.timeZone')}</label>
+            <span aria-hidden="true" className="text-nexo-action">*</span>
+          </div>
+          <select
+            id="application-timeZone"
+            name="application-timeZone"
+            required
+            value={values.timeZone}
+            onChange={(event) => update('timeZone', event.target.value)}
+            disabled={pending}
+            aria-invalid={Boolean(errors.timeZone)}
+            aria-describedby={errors.timeZone ? 'application-timeZone-help application-timeZone-error' : 'application-timeZone-help'}
+            className={`h-11 w-full min-w-0 rounded-lg border bg-nexo-surface px-3.5 text-sm text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:bg-nexo-surface-muted disabled:text-nexo-muted ${errors.timeZone ? 'border-nexo-error' : 'border-nexo-border-control enabled:hover:border-nexo-border-hover focus-visible:border-nexo-focus'}`}
+          >
+            <option value="" disabled>{t('applications.timeZoneSelect')}</option>
+            {timeZones.map((zone) => (
+              <option key={zone} value={zone}>{zone}</option>
+            ))}
+          </select>
+          <p id="application-timeZone-help" className="text-xs leading-relaxed text-nexo-muted">{t('applications.timeZoneHelp')}</p>
+          {errors.timeZone && (
+            <p id="application-timeZone-error" role="alert" className="text-xs text-nexo-error">{t(`applications.errors.${errors.timeZone}`)}</p>
+          )}
+        </div>
 
         {errors.form && <p role="alert" className="text-sm text-nexo-error">{t(`applications.errors.${errors.form}`)}</p>}
 

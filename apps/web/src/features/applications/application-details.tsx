@@ -6,6 +6,7 @@ import { getApplication, type Application } from './applications-api'
 import { ApplicationStatusIndicator } from './application-status-indicator'
 import { ApplicationJobLink } from './application-job-link'
 import { formatApplicationDate } from './application-date'
+import { ApplicationDetailsActions } from './application-details-actions'
 
 export function ApplicationDetails() {
   const { id } = useParams<{ id: string }>()
@@ -83,9 +84,12 @@ function ApplicationDetailsContent({ id }: { id: string }) {
 
       {status === 'ready' && application && (
         <>
-          <header className="min-w-0 border-b border-nexo-border pb-6">
-            <h1 className="font-display text-2xl font-normal wrap-anywhere sm:text-3xl">{application.title}</h1>
-            {application.company && <p className="mt-2 text-sm wrap-anywhere text-nexo-muted">{application.company}</p>}
+          <header className="flex min-w-0 flex-col justify-between gap-4 border-b border-nexo-border pb-6 sm:flex-row sm:items-start">
+            <div className="min-w-0 flex-1">
+              <h1 className="font-display text-2xl font-normal wrap-anywhere sm:text-3xl">{application.title}</h1>
+              {application.company && <p className="mt-2 text-sm wrap-anywhere text-nexo-muted">{application.company}</p>}
+            </div>
+            <ApplicationDetailsActions application={application} onEdited={setApplication} />
           </header>
 
           <section aria-labelledby="application-current-status" className="border-b border-nexo-border py-6">

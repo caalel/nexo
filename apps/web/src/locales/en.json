@@ -24,6 +24,15 @@
     "emptyApplications": "No applications to display."
   },
   "applicationDetails": {
+    "edit": "Edit",
+    "editTitle": "Edit application",
+    "editDescription": "Update the application details. Its status and time zone will be preserved.",
+    "saveChanges": "Save changes",
+    "moreActions": "More application actions",
+    "actionsMenu": "Application actions",
+    "delete": "Delete application",
+    "deleteDescription": "The application “{{title}}” will be permanently deleted. This action cannot be undone.",
+    "deleting": "Deleting...",
     "back": "Back to applications",
     "currentStatus": "Current status",
     "information": "Information",
@@ -74,6 +83,11 @@
     "emptyDescription": "Your applications will appear here so you can follow your hiring processes.",
     "retry": "Try again",
     "errors": {
+      "editFailed": "Could not update the application. Check the fields and try again.",
+      "editTimeZoneInvalid": "This application's time zone is invalid. Your changes could not be saved.",
+      "deleteFailed": "Could not delete the application. Please try again.",
+      "applicationUnavailable": "This application is no longer available or you do not have access to it.",
+      "appliedAtAfterEvents": "The application date cannot be after its first recorded event.",
       "loadFailed": "Could not load applications. Please try again.",
       "titleRequired": "Enter the job title.",
       "titleLong": "Use at most 200 characters for the title.",

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BrowserRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -187,7 +187,7 @@ it('keeps mobile logout failures visible and uses the shared logout action on re
 
   expect(signOut).toHaveBeenCalledTimes(2)
   expect(window.location.pathname).toBe('/login')
-  expect(screen.queryByRole('dialog')).toBeNull()
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })
 
 it('changes language within mobile navigation and closes only the language menu on Escape', async () => {

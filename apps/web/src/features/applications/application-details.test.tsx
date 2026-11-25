@@ -65,7 +65,7 @@ it('loads a direct detail URL with cookies, preserves external links and keeps n
   expect(fetch).toHaveBeenCalledTimes(1)
   expect(new URL(String(fetch.mock.calls[0][0])).pathname).toBe(`/applications/${application.id}`)
   expect(fetch.mock.calls[0][1]).toMatchObject({ method: 'GET', credentials: 'include', signal: expect.any(AbortSignal) })
-  expect(within(screen.getByRole('main')).queryByRole('button')).toBeNull()
+  expect(within(currentStatus).queryByRole('button')).toBeNull()
   expect(within(screen.getByRole('main')).queryByRole('combobox')).toBeNull()
 })
 

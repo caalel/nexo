@@ -24,6 +24,15 @@
     "emptyApplications": "Nenhuma candidatura para exibir."
   },
   "applicationDetails": {
+    "edit": "Editar",
+    "editTitle": "Editar candidatura",
+    "editDescription": "Atualize os dados da candidatura. O status e o fuso horário serão preservados.",
+    "saveChanges": "Salvar alterações",
+    "moreActions": "Mais ações da candidatura",
+    "actionsMenu": "Ações da candidatura",
+    "delete": "Excluir candidatura",
+    "deleteDescription": "A candidatura “{{title}}” será excluída permanentemente. Esta ação não pode ser desfeita.",
+    "deleting": "Excluindo...",
     "back": "Voltar para Candidaturas",
     "currentStatus": "Status atual",
     "information": "Informações",
@@ -74,6 +83,11 @@
     "emptyDescription": "Suas candidaturas aparecerão aqui para você acompanhar os processos seletivos.",
     "retry": "Tentar novamente",
     "errors": {
+      "editFailed": "Não foi possível atualizar a candidatura. Confira os campos e tente novamente.",
+      "editTimeZoneInvalid": "O fuso horário desta candidatura é inválido. Não foi possível salvar as alterações.",
+      "deleteFailed": "Não foi possível excluir a candidatura. Tente novamente.",
+      "applicationUnavailable": "Esta candidatura não está mais disponível ou você não tem acesso a ela.",
+      "appliedAtAfterEvents": "A data da candidatura não pode ser posterior ao primeiro evento registrado.",
       "loadFailed": "Não foi possível carregar as candidaturas. Tente novamente.",
       "titleRequired": "Digite o título da vaga.",
       "titleLong": "Use no máximo 200 caracteres no título.",
