@@ -1,8 +1,17 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { ApplicationMutationError, updateApplication, changeApplicationStatus, getApplicationTimeline } from './applications-api'
+import { ApplicationMutationError, updateApplication, changeApplicationStatus, getApplicationTimeline, undoApplicationStatus } from './applications-api'
 
 const fetch = vi.fn<typeof globalThis.fetch>()
 const dateMessage = 'appliedAt cannot be after the first event'
+
+it('uses the undo endpoint with escaped IDs, cookies and cancellation without a status payload', async () => {
+  const signal = new AbortController().signal
+  fetch.mockResolvedValueOnce(Response.json({ id: 'a/b', status: 'IN_PROGRESS' }))
+
+  expect(await undoApplicationStatus('a/b', signal)).toMatchObject({ status: 'IN_PROGRESS' })
+  expect(new URL(String(fetch.mock.calls[0][0])).pathname).toBe('/applications/a%2Fb/status/undo')
+  expect(fetch.mock.calls[0][1]).toEqual({ method: 'POST', credentials: 'include', signal })
+})
 
 it('sends status and timeline requests with escaped IDs, cookies and caller signals', async () => {
   const signal = new AbortController().signal

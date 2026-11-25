@@ -29,6 +29,22 @@ export interface CreateApplicationInput {
 
 export type UpdateApplicationInput = Partial<Omit<CreateApplicationInput, 'timeZone'>>
 
+export async function undoApplicationStatus(id: string, signal: AbortSignal): Promise<Application> {
+  const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}/status/undo`, import.meta.env.VITE_API_URL), {
+    method: 'POST', credentials: 'include', signal,
+  })
+
+  if (response.status === 404) {
+    throw new ApplicationMutationError('unavailable')
+  }
+
+  if (!response.ok) {
+    throw new Error('Could not undo application status')
+  }
+
+  return response.json()
+}
+
 export type ApplicationTimelineEvent =
   | { type: 'APPLICATION_APPLIED'; sequence: 0; appliedAt: string }
   | { type: 'STATUS_CHANGED'; sequence: number; createdAt: string; fromStatus: ApplicationStatus; toStatus: ApplicationStatus }

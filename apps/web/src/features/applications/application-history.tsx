@@ -1,12 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getApplicationTimeline, type ApplicationTimelineResponse } from './applications-api'
+import { getApplicationTimeline, type Application, type ApplicationStatus, type ApplicationTimelineEvent, type ApplicationTimelineResponse } from './applications-api'
 import { formatApplicationDate } from './application-date'
 import { statusColors, statusPresentation } from './application-status'
+import { UndoApplicationStatusDialog } from './undo-application-status-dialog'
 
-export function ApplicationHistory({ id, revision }: { id: string; revision: number }) {
+export function ApplicationHistory({ id, revision, currentStatus, unavailable, beginOperation, endOperation, onUndone }: {
+  id: string
+  revision: number
+  currentStatus: ApplicationStatus
+  unavailable: boolean
+  beginOperation: () => boolean
+  endOperation: () => void
+  onUndone: (application: Application) => void
+}) {
   const { t, i18n } = useTranslation()
   const [attempt, setAttempt] = useState(0)
+  const returnFocus = useRef<HTMLButtonElement | null>(null)
+  const focusHistory = useRef(false)
+  const [undoEvent, setUndoEvent] = useState<Extract<ApplicationTimelineEvent, { type: 'STATUS_CHANGED' }> | null>(null)
   const [result, setResult] = useState<{
     id: string
     revision: number
@@ -17,6 +29,30 @@ export function ApplicationHistory({ id, revision }: { id: string; revision: num
   const current = result?.id === id && result.revision === revision && result.attempt === attempt ? result : null
   const state = current?.state ?? 'loading'
   const data = current?.data
+  const latestChange = data?.events.filter((event) => event.type === 'STATUS_CHANGED').reduce((latest, event) => Math.max(latest, event.sequence), -1)
+
+  function closeUndo() {
+    setUndoEvent(null)
+    endOperation()
+  }
+
+  useEffect(() => {
+    if (undoEvent || unavailable) {
+      return
+    }
+
+    if (focusHistory.current) {
+      focusHistory.current = false
+      returnFocus.current = null
+      document.getElementById('application-history')?.focus()
+    } else if (returnFocus.current) {
+      const trigger = returnFocus.current
+      returnFocus.current = null
+      if (trigger.isConnected && !trigger.disabled) {
+        trigger.focus()
+      }
+    }
+  }, [undoEvent, unavailable])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -91,6 +127,24 @@ export function ApplicationHistory({ id, revision }: { id: string; revision: num
                       </span>
                     })}
                   </div>
+                  {event.sequence === latestChange && (
+                    <button
+                      type="button"
+                      disabled={unavailable}
+                      aria-haspopup="dialog"
+                      onClick={(clickEvent) => {
+                        const trigger = clickEvent.currentTarget
+                        if (beginOperation()) {
+                          returnFocus.current = trigger
+                          setUndoEvent(event)
+                        }
+                      }}
+                      className="mt-2 inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-sm text-left text-sm font-medium wrap-anywhere text-nexo-action enabled:hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:text-nexo-muted"
+                    >
+                      <svg className="size-4 shrink-0 fill-none stroke-current" viewBox="0 0 24 24" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 4-6 6 6 6M3 10h10a8 8 0 0 1 8 8" /></svg>
+                      {t('applicationDetails.undo')}
+                    </button>
+                  )}
                   </div>
                 )}
                 {event.type === 'NOTE_CREATED' && <p className="mt-2 rounded-lg border border-nexo-border bg-nexo-surface p-3 whitespace-pre-wrap text-sm leading-relaxed wrap-anywhere">{event.content}</p>}
@@ -98,6 +152,19 @@ export function ApplicationHistory({ id, revision }: { id: string; revision: num
             ))}
           </ol>
         ))}
+      {undoEvent && (
+        <UndoApplicationStatusDialog
+          id={id}
+          currentStatus={currentStatus}
+          restoredStatus={undoEvent.fromStatus}
+          onClose={closeUndo}
+          onUndone={(updated) => {
+            focusHistory.current = true
+            closeUndo()
+            onUndone(updated)
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -24,6 +24,11 @@
     "emptyApplications": "No applications to display."
   },
   "applicationDetails": {
+    "undo": "Undo change",
+    "undoTitle": "Undo status change?",
+    "undoDescription": "The application status will return to its previous state.",
+    "undoRemoval": "The most recent change will be removed from the history.",
+    "undoPending": "Undoing change...",
     "initialStatus": "Initial status: {{status}}",
     "moreAbove": "More options above",
     "moreBelow": "More options below",
@@ -99,6 +104,7 @@
     "retry": "Try again",
     "errors": {
       "editFailed": "Could not update the application. Check the fields and try again.",
+      "undoFailed": "Could not undo the change. Please try again.",
       "editTimeZoneInvalid": "This application's time zone is invalid. Your changes could not be saved.",
       "deleteFailed": "Could not delete the application. Please try again.",
       "applicationUnavailable": "This application is no longer available or you do not have access to it.",

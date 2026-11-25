@@ -151,8 +151,8 @@ function ApplicationDetailsContent({ id }: { id: string }) {
               </dl>
             </section>
             <section aria-labelledby="application-history" className="min-w-0 pt-6 lg:order-1 lg:col-span-2 lg:pt-0 lg:pr-6">
-              <h2 id="application-history" className="font-display text-xl font-normal sm:text-2xl">{t('applicationDetails.history')}</h2>
-              <ApplicationHistory id={id} revision={historyRevision} />
+              <h2 id="application-history" tabIndex={-1} className="font-display text-xl font-normal sm:text-2xl">{t('applicationDetails.history')}</h2>
+              <ApplicationHistory id={id} revision={historyRevision} currentStatus={application.status} unavailable={operationPending} beginOperation={beginOperation} endOperation={endOperation} onUndone={updateApplication} />
             </section>
           </div>
         </>
