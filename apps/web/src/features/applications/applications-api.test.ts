@@ -1,8 +1,22 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { ApplicationMutationError, updateApplication } from './applications-api'
+import { ApplicationMutationError, updateApplication, changeApplicationStatus, getApplicationTimeline } from './applications-api'
 
 const fetch = vi.fn<typeof globalThis.fetch>()
 const dateMessage = 'appliedAt cannot be after the first event'
+
+it('sends status and timeline requests with escaped IDs, cookies and caller signals', async () => {
+  const signal = new AbortController().signal
+  fetch.mockResolvedValueOnce(Response.json({ status: 'HIRED' }))
+  fetch.mockResolvedValueOnce(Response.json({ timeZone: 'UTC', events: [] }))
+
+  await changeApplicationStatus('a/b', 'HIRED', signal)
+  await getApplicationTimeline('a/b', signal)
+
+  expect(new URL(String(fetch.mock.calls[0][0])).pathname).toBe('/applications/a%2Fb/status')
+  expect(fetch.mock.calls[0][1]).toMatchObject({ method: 'PATCH', credentials: 'include', signal, headers: { 'Content-Type': 'application/json' }, body: '{"status":"HIRED"}' })
+  expect(new URL(String(fetch.mock.calls[1][0])).pathname).toBe('/applications/a%2Fb/timeline')
+  expect(fetch.mock.calls[1][1]).toMatchObject({ method: 'GET', credentials: 'include', signal })
+})
 
 beforeEach(() => {
   fetch.mockReset()

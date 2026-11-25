@@ -29,6 +29,41 @@ export interface CreateApplicationInput {
 
 export type UpdateApplicationInput = Partial<Omit<CreateApplicationInput, 'timeZone'>>
 
+export type ApplicationTimelineEvent =
+  | { type: 'APPLICATION_APPLIED'; sequence: 0; appliedAt: string }
+  | { type: 'STATUS_CHANGED'; sequence: number; createdAt: string; fromStatus: ApplicationStatus; toStatus: ApplicationStatus }
+  | { type: 'NOTE_CREATED'; id: string; sequence: number; createdAt: string; content: string }
+
+export interface ApplicationTimelineResponse {
+  timeZone: string
+  events: ApplicationTimelineEvent[]
+}
+
+export async function getApplicationTimeline(id: string, signal: AbortSignal): Promise<ApplicationTimelineResponse> {
+  const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}/timeline`, import.meta.env.VITE_API_URL), {
+    method: 'GET', credentials: 'include', signal,
+  })
+
+  if (!response.ok) {
+    throw new Error('Could not load application history')
+  }
+
+  return response.json()
+}
+
+export async function changeApplicationStatus(id: string, status: ApplicationStatus, signal: AbortSignal): Promise<Application> {
+  const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}/status`, import.meta.env.VITE_API_URL), {
+    method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status }), signal,
+  })
+
+  if (!response.ok) {
+    throw new Error('Could not change application status')
+  }
+
+  return response.json()
+}
+
 export class ApplicationMutationError extends Error {
   readonly reason: 'unavailable' | 'date-after-events'
 

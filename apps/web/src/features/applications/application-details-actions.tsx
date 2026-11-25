@@ -5,9 +5,12 @@ import type { Application } from './applications-api'
 import { EditApplicationDialog } from './edit-application-dialog'
 import { DeleteApplicationDialog } from './delete-application-dialog'
 
-export function ApplicationDetailsActions({ application, onEdited }: {
+export function ApplicationDetailsActions({ application, onEdited, unavailable, beginOperation, endOperation }: {
   application: Application
   onEdited: (application: Application) => void
+  unavailable: boolean
+  beginOperation: () => boolean
+  endOperation: () => void
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -18,6 +21,11 @@ export function ApplicationDetailsActions({ application, onEdited }: {
   const menu = useRef<HTMLDivElement>(null)
   const item = useRef<HTMLButtonElement>(null)
   const menuId = useId()
+
+  function closeDialog() {
+    setDialog(null)
+    endOperation()
+  }
 
   useEffect(() => {
     if (!menuOpen) {
@@ -60,9 +68,14 @@ export function ApplicationDetailsActions({ application, onEdited }: {
       >
         <button
           type="button"
+          disabled={unavailable}
           aria-haspopup="dialog"
-          onClick={() => setDialog('edit')}
-          className="inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-nexo-border-control bg-nexo-surface px-4 py-2 text-sm font-medium wrap-anywhere text-nexo-text hover:bg-nexo-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus sm:flex-none"
+          onClick={() => {
+            if (beginOperation()) {
+              setDialog('edit')
+            }
+          }}
+          className="inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-nexo-border-control bg-nexo-surface px-4 py-2 text-sm font-medium wrap-anywhere text-nexo-text enabled:hover:bg-nexo-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted sm:flex-none"
         >
           <svg
             className="size-4 shrink-0 fill-none stroke-current"
@@ -78,6 +91,7 @@ export function ApplicationDetailsActions({ application, onEdited }: {
         </button>
         <button
           ref={trigger}
+          disabled={unavailable}
           type="button"
           aria-label={t('applicationDetails.moreActions')}
           aria-haspopup="menu"
@@ -85,7 +99,7 @@ export function ApplicationDetailsActions({ application, onEdited }: {
           aria-controls={menuOpen ? menuId : undefined}
           onClick={() => setMenuOpen((current) => !current)}
           onKeyDown={handleMenuKey}
-          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border border-nexo-border-control bg-nexo-surface text-nexo-muted hover:bg-nexo-surface-muted hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
+          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border border-nexo-border-control bg-nexo-surface text-nexo-muted enabled:hover:bg-nexo-surface-muted enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted"
         >
           <svg className="size-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="5" cy="12" r="1" />
@@ -110,7 +124,9 @@ export function ApplicationDetailsActions({ application, onEdited }: {
               onClick={() => {
                 setMenuOpen(false)
                 trigger.current?.focus()
-                setDialog('delete')
+                if (beginOperation()) {
+                  setDialog('delete')
+                }
               }}
               className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-3 text-left text-sm font-normal text-nexo-error hover:bg-nexo-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
             >
@@ -132,9 +148,9 @@ export function ApplicationDetailsActions({ application, onEdited }: {
       {dialog === 'edit' && (
         <EditApplicationDialog
           application={application}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onEdited={(updated) => {
-            setDialog(null)
+            closeDialog()
             onEdited(updated)
           }}
         />
@@ -142,7 +158,7 @@ export function ApplicationDetailsActions({ application, onEdited }: {
       {dialog === 'delete' && (
         <DeleteApplicationDialog
           application={application}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onDeleted={() => navigate('/applications', { replace: true })}
         />
       )}

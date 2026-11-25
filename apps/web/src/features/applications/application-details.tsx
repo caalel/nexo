@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { authClient } from '../../lib/auth-client'
@@ -7,6 +7,7 @@ import { ApplicationStatusIndicator } from './application-status-indicator'
 import { ApplicationJobLink } from './application-job-link'
 import { formatApplicationDate } from './application-date'
 import { ApplicationDetailsActions } from './application-details-actions'
+import { ApplicationHistory } from './application-history'
 
 export function ApplicationDetails() {
   const { id } = useParams<{ id: string }>()
@@ -25,6 +26,28 @@ function ApplicationDetailsContent({ id }: { id: string }) {
   const [application, setApplication] = useState<Application | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'not-found'>('loading')
   const [attempt, setAttempt] = useState(0)
+  const [historyRevision, setHistoryRevision] = useState(0)
+  const operationRef = useRef(false)
+  const [operationPending, setOperationPending] = useState(false)
+
+  function beginOperation() {
+    if (operationRef.current) {
+      return false
+    }
+    operationRef.current = true
+    setOperationPending(true)
+    return true
+  }
+
+  function endOperation() {
+    operationRef.current = false
+    setOperationPending(false)
+  }
+
+  function updateApplication(updated: Application) {
+    setApplication(updated)
+    setHistoryRevision((current) => current + 1)
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -89,12 +112,12 @@ function ApplicationDetailsContent({ id }: { id: string }) {
               <h1 className="font-display text-2xl font-normal wrap-anywhere sm:text-3xl">{application.title}</h1>
               {application.company && <p className="mt-2 text-sm wrap-anywhere text-nexo-muted">{application.company}</p>}
             </div>
-            <ApplicationDetailsActions application={application} onEdited={setApplication} />
+            <ApplicationDetailsActions application={application} onEdited={updateApplication} unavailable={operationPending} beginOperation={beginOperation} endOperation={endOperation} />
           </header>
 
           <section aria-labelledby="application-current-status" className="border-b border-nexo-border py-6">
             <h2 id="application-current-status" className="mb-2 text-xs font-medium text-nexo-muted">{t('applicationDetails.currentStatus')}</h2>
-            <ApplicationStatusIndicator status={application.status} />
+            <ApplicationStatusIndicator application={application} onChanged={updateApplication} unavailable={operationPending} beginOperation={beginOperation} endOperation={endOperation} />
           </section>
 
           <div className="grid min-w-0 grid-cols-1 pt-6 lg:grid-cols-3">
@@ -129,6 +152,7 @@ function ApplicationDetailsContent({ id }: { id: string }) {
             </section>
             <section aria-labelledby="application-history" className="min-w-0 pt-6 lg:order-1 lg:col-span-2 lg:pt-0 lg:pr-6">
               <h2 id="application-history" className="font-display text-xl font-normal sm:text-2xl">{t('applicationDetails.history')}</h2>
+              <ApplicationHistory id={id} revision={historyRevision} />
             </section>
           </div>
         </>

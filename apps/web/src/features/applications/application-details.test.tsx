@@ -19,7 +19,12 @@ const application = {
 
 beforeEach(async () => {
   fetch.mockReset().mockResolvedValue(Response.json(application))
-  vi.stubGlobal('fetch', fetch)
+  vi.stubGlobal('fetch', (url: RequestInfo | URL, init?: RequestInit) => {
+    if (new URL(String(url)).pathname.endsWith('/timeline')) {
+      return Promise.resolve(Response.json({ timeZone: application.timeZone, events: [] }))
+    }
+    return fetch(url, init)
+  })
   useSession.mockReturnValue({ data: { user: { id: 'owner' } }, isPending: false })
   localStorage.clear()
   await i18n.changeLanguage('pt-BR')
@@ -65,7 +70,7 @@ it('loads a direct detail URL with cookies, preserves external links and keeps n
   expect(fetch).toHaveBeenCalledTimes(1)
   expect(new URL(String(fetch.mock.calls[0][0])).pathname).toBe(`/applications/${application.id}`)
   expect(fetch.mock.calls[0][1]).toMatchObject({ method: 'GET', credentials: 'include', signal: expect.any(AbortSignal) })
-  expect(within(currentStatus).queryByRole('button')).toBeNull()
+  expect(within(currentStatus).getByRole('button').getAttribute('aria-haspopup')).toBe('menu')
   expect(within(screen.getByRole('main')).queryByRole('combobox')).toBeNull()
 })
 

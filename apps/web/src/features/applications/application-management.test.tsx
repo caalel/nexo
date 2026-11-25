@@ -19,7 +19,12 @@ const application = {
 
 beforeEach(async () => {
   fetch.mockReset().mockResolvedValue(Response.json(application))
-  vi.stubGlobal('fetch', fetch)
+  vi.stubGlobal('fetch', (url: RequestInfo | URL, init?: RequestInit) => {
+    if (new URL(String(url)).pathname.endsWith('/timeline')) {
+      return Promise.resolve(Response.json({ timeZone: application.timeZone, events: [] }))
+    }
+    return fetch(url, init)
+  })
   useSession.mockReturnValue({ data: { user: { id: 'owner' } }, isPending: false })
   localStorage.clear()
   await i18n.changeLanguage('pt-BR')
@@ -51,6 +56,18 @@ async function openDelete() {
   await user.click(screen.getByRole('menuitem', { name: i18n.t('applicationDetails.delete') }))
   return user
 }
+
+it('reserves the application while editing and releases it when the dialog closes', async () => {
+  const user = await openEdit()
+  const status = screen.getByRole('button', { name: i18n.t('applicationDetails.selectStatus', { status: i18n.t('applications.statuses.IN_PROGRESS') }) })
+  expect(status.getAttribute('aria-disabled')).toBe('true')
+  await user.click(status)
+  expect(screen.queryByRole('menu')).toBeNull()
+
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.cancel') }))
+
+  expect(status.getAttribute('aria-disabled')).toBe('false')
+})
 
 function fill(field: ApplicationField, value: string) {
   fireEvent.change(screen.getByLabelText(i18n.t(`applications.${field}`)), { target: { value } })
