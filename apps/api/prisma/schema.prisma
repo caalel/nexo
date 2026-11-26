@@ -21,6 +21,7 @@ model User {
   accounts      Account[]
   opportunities Opportunity[]
   applications  Application[]
+  resumes       Resume[]
 
   @@unique([email])
   @@map("user")
@@ -72,6 +73,19 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+model Resume {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileName  String
+  fileSize  Int
+  content   Bytes
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt, id])
+  @@map("resume")
 }
 
 model Opportunity {
