@@ -23,6 +23,24 @@
     "viewAll": "View all",
     "emptyApplications": "No applications to display."
   },
+  "applicationNotes": {
+    "tooLong": "Use no more than {{limit}} characters.",
+    "content": "Note content",
+    "placeholder": "Add a note about the application...",
+    "add": "Add note",
+    "edit": "Edit note",
+    "save": "Save note",
+    "saving": "Saving note...",
+    "actions": "Note actions",
+    "deleteAction": "Delete",
+    "delete": "Delete note",
+    "deleteTitle": "Delete note?",
+    "deleteDescription": "This note will be permanently removed from the application history. This action cannot be undone.",
+    "deleting": "Deleting note...",
+    "required": "Enter a non-empty note.",
+    "failed": "Could not complete the note operation. Please try again.",
+    "refreshFailed": "The note was saved, but application details could not be refreshed."
+  },
   "applicationDetails": {
     "undo": "Undo change",
     "undoTitle": "Undo status change?",

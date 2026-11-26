@@ -265,7 +265,7 @@ it('keeps other actions available while history loads, fails and retries to empt
 it('cancels an older history refresh and ignores its late result', async () => {
   let resolve!: (response: Response) => void
   historyRequest.mockReturnValueOnce(new Promise((done) => { resolve = done }))
-  const historyProps = { currentStatus: 'HIRED' as const, unavailable: false, beginOperation: vi.fn(() => true), endOperation: vi.fn(), onUndone: vi.fn() }
+  const historyProps = { currentStatus: 'HIRED' as const, unavailable: false, beginOperation: vi.fn(() => true), endOperation: vi.fn(), onUndone: vi.fn(), onNotesChanged: vi.fn() }
   const { rerender } = render(<ApplicationHistory id="one" revision={0} {...historyProps} />)
 
   rerender(<ApplicationHistory id="one" revision={1} {...historyProps} />)

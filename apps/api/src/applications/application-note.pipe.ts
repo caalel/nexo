@@ -1,5 +1,7 @@
 import { BadRequestException, type PipeTransform } from '@nestjs/common';
 
+export const APPLICATION_NOTE_MAX_LENGTH = 5000;
+
 export interface ApplicationNoteInput {
   content: string;
 }
@@ -18,6 +20,10 @@ export class ApplicationNotePipe implements PipeTransform<unknown, ApplicationNo
     const content = typeof body.content === 'string' ? body.content.trim() : '';
     if (!content) {
       throw new BadRequestException('content must be a non-empty string');
+    }
+
+    if (content.length > APPLICATION_NOTE_MAX_LENGTH) {
+      throw new BadRequestException(`content must not exceed ${APPLICATION_NOTE_MAX_LENGTH} characters`);
     }
 
     return { content };

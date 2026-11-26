@@ -4,8 +4,11 @@ import { getApplicationTimeline, type Application, type ApplicationStatus, type 
 import { formatApplicationDate } from './application-date'
 import { statusColors, statusPresentation } from './application-status'
 import { UndoApplicationStatusDialog } from './undo-application-status-dialog'
+import { ApplicationNoteForm } from './application-note-form'
+import { ApplicationNoteMenu } from './application-note-menu'
+import { DeleteApplicationNoteDialog } from './delete-application-note-dialog'
 
-export function ApplicationHistory({ id, revision, currentStatus, unavailable, beginOperation, endOperation, onUndone }: {
+export function ApplicationHistory({ id, revision, currentStatus, unavailable, beginOperation, endOperation, onUndone, onNotesChanged }: {
   id: string
   revision: number
   currentStatus: ApplicationStatus
@@ -13,11 +16,13 @@ export function ApplicationHistory({ id, revision, currentStatus, unavailable, b
   beginOperation: () => boolean
   endOperation: () => void
   onUndone: (application: Application) => void
+  onNotesChanged: (created: boolean) => void
 }) {
   const { t, i18n } = useTranslation()
   const [attempt, setAttempt] = useState(0)
   const returnFocus = useRef<HTMLButtonElement | null>(null)
   const focusHistory = useRef(false)
+  const [activeNote, setActiveNote] = useState<{ action: 'edit' | 'delete'; note: Extract<ApplicationTimelineEvent, { type: 'NOTE_CREATED' }> } | null>(null)
   const [undoEvent, setUndoEvent] = useState<Extract<ApplicationTimelineEvent, { type: 'STATUS_CHANGED' }> | null>(null)
   const [result, setResult] = useState<{
     id: string
@@ -36,8 +41,21 @@ export function ApplicationHistory({ id, revision, currentStatus, unavailable, b
     endOperation()
   }
 
+  function closeNote() {
+    setActiveNote(null)
+    endOperation()
+  }
+
+  function noteSaved(created: boolean) {
+    focusHistory.current = !created
+    if (!created) {
+      closeNote()
+    }
+    onNotesChanged(created)
+  }
+
   useEffect(() => {
-    if (undoEvent || unavailable) {
+    if (undoEvent || activeNote || unavailable) {
       return
     }
 
@@ -52,7 +70,7 @@ export function ApplicationHistory({ id, revision, currentStatus, unavailable, b
         trigger.focus()
       }
     }
-  }, [undoEvent, unavailable])
+  }, [undoEvent, activeNote, unavailable])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -70,6 +88,9 @@ export function ApplicationHistory({ id, revision, currentStatus, unavailable, b
 
   return (
     <div className="mt-4 min-w-0">
+      <div className="mb-6">
+        <ApplicationNoteForm id={id} unavailable={unavailable} beginOperation={beginOperation} endOperation={endOperation} onSaved={() => noteSaved(true)} />
+      </div>
       {state === 'loading' && <p role="status" className="text-sm text-nexo-muted">{t('applicationDetails.historyLoading')}</p>}
       {state === 'error' && (
         <div role="alert">
@@ -100,11 +121,19 @@ export function ApplicationHistory({ id, revision, currentStatus, unavailable, b
                   <h3 className="text-sm font-semibold wrap-anywhere">
                     {t(`applicationDetails.${event.type === 'APPLICATION_APPLIED' ? 'appliedEvent' : event.type === 'STATUS_CHANGED' ? 'statusEvent' : 'noteEvent'}`)}
                   </h3>
+                  <div className="flex min-w-0 items-center gap-1">
                   <time dateTime={event.type === 'APPLICATION_APPLIED' ? event.appliedAt : event.createdAt} className="font-mono text-xs wrap-anywhere text-nexo-muted">
                     {event.type === 'APPLICATION_APPLIED'
                       ? formatApplicationDate(event.appliedAt, i18n.resolvedLanguage)
                       : new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'short', timeStyle: 'short', timeZone: data.timeZone }).format(new Date(event.createdAt))}
                   </time>
+                  {event.type === 'NOTE_CREATED' && <span hidden={activeNote?.action === 'edit' && activeNote.note.id === event.id}><ApplicationNoteMenu unavailable={unavailable} onSelect={(action, trigger) => {
+                    if (beginOperation()) {
+                      returnFocus.current = trigger
+                      setActiveNote({ action, note: event })
+                    }
+                  }} /></span>}
+                  </div>
                 </div>
                 {event.type === 'APPLICATION_APPLIED' && (
                   // Creation always starts at AWAITING_RESPONSE; never use the current status here.
@@ -147,7 +176,9 @@ export function ApplicationHistory({ id, revision, currentStatus, unavailable, b
                   )}
                   </div>
                 )}
-                {event.type === 'NOTE_CREATED' && <p className="mt-2 rounded-lg border border-nexo-border bg-nexo-surface p-3 whitespace-pre-wrap text-sm leading-relaxed wrap-anywhere">{event.content}</p>}
+                {event.type === 'NOTE_CREATED' && (activeNote?.action === 'edit' && activeNote.note.id === event.id
+                  ? <div className="mt-2"><ApplicationNoteForm id={id} note={activeNote.note} unavailable={unavailable} beginOperation={beginOperation} endOperation={endOperation} onCancel={closeNote} onSaved={() => noteSaved(false)} /></div>
+                  : <p className="mt-2 rounded-lg border border-nexo-border bg-nexo-surface p-3 whitespace-pre-wrap text-sm leading-relaxed wrap-anywhere">{event.content}</p>)}
               </li>
             ))}
           </ol>
@@ -165,6 +196,7 @@ export function ApplicationHistory({ id, revision, currentStatus, unavailable, b
           }}
         />
       )}
+      {activeNote?.action === 'delete' && <DeleteApplicationNoteDialog id={id} noteId={activeNote.note.id} onClose={closeNote} onDeleted={() => noteSaved(false)} />}
     </div>
   )
 }

@@ -28,12 +28,15 @@ function ApplicationDetailsContent({ id }: { id: string }) {
   const [attempt, setAttempt] = useState(0)
   const [historyRevision, setHistoryRevision] = useState(0)
   const operationRef = useRef(false)
+  const noteRefresh = useRef<AbortController | null>(null)
+  const [noteRefreshFailed, setNoteRefreshFailed] = useState(false)
   const [operationPending, setOperationPending] = useState(false)
 
   function beginOperation() {
     if (operationRef.current) {
       return false
     }
+    noteRefresh.current?.abort()
     operationRef.current = true
     setOperationPending(true)
     return true
@@ -42,12 +45,50 @@ function ApplicationDetailsContent({ id }: { id: string }) {
   function endOperation() {
     operationRef.current = false
     setOperationPending(false)
+    if (noteRefresh.current?.signal.aborted) {
+      refreshApplicationDetails()
+    }
   }
 
   function updateApplication(updated: Application) {
+    noteRefresh.current?.abort()
+    noteRefresh.current = null
+    setNoteRefreshFailed(false)
     setApplication(updated)
     setHistoryRevision((current) => current + 1)
   }
+
+  function refreshAfterNote(created: boolean) {
+    setHistoryRevision((current) => current + 1)
+    if (!created) {
+      return
+    }
+    refreshApplicationDetails()
+  }
+
+  function refreshApplicationDetails() {
+    noteRefresh.current?.abort()
+    const controller = new AbortController()
+    noteRefresh.current = controller
+    setNoteRefreshFailed(false)
+    void getApplication(id, controller.signal).then((updated) => {
+      if (!controller.signal.aborted) {
+        noteRefresh.current = null
+        if (updated) {
+          setApplication(updated)
+        } else {
+          setNoteRefreshFailed(true)
+        }
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) {
+        noteRefresh.current = null
+        setNoteRefreshFailed(true)
+      }
+    })
+  }
+
+  useEffect(() => () => noteRefresh.current?.abort(), [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -152,7 +193,8 @@ function ApplicationDetailsContent({ id }: { id: string }) {
             </section>
             <section aria-labelledby="application-history" className="min-w-0 pt-6 lg:order-1 lg:col-span-2 lg:pt-0 lg:pr-6">
               <h2 id="application-history" tabIndex={-1} className="font-display text-xl font-normal sm:text-2xl">{t('applicationDetails.history')}</h2>
-              <ApplicationHistory id={id} revision={historyRevision} currentStatus={application.status} unavailable={operationPending} beginOperation={beginOperation} endOperation={endOperation} onUndone={updateApplication} />
+              {noteRefreshFailed && <div role="alert" className="mt-3 text-sm text-nexo-error">{t('applicationNotes.refreshFailed')} <button type="button" disabled={operationPending} onClick={refreshApplicationDetails} className="min-h-11 rounded-sm text-nexo-action enabled:hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:text-nexo-muted">{t('applications.retry')}</button></div>}
+              <ApplicationHistory id={id} revision={historyRevision} currentStatus={application.status} unavailable={operationPending} beginOperation={beginOperation} endOperation={endOperation} onUndone={updateApplication} onNotesChanged={refreshAfterNote} />
             </section>
           </div>
         </>

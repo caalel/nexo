@@ -1,8 +1,25 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { ApplicationMutationError, updateApplication, changeApplicationStatus, getApplicationTimeline, undoApplicationStatus } from './applications-api'
+import { ApplicationMutationError, updateApplication, changeApplicationStatus, getApplicationTimeline, undoApplicationStatus, createApplicationNote, updateApplicationNote, deleteApplicationNote } from './applications-api'
 
 const fetch = vi.fn<typeof globalThis.fetch>()
 const dateMessage = 'appliedAt cannot be after the first event'
+
+it.each(['create', 'edit', 'delete'] as const)('uses the note %s contract with escaped IDs, cookies and cancellation', async (operation) => {
+  const signal = new AbortController().signal
+  fetch.mockResolvedValueOnce(operation === 'delete' ? new Response(null, { status: 204 }) : Response.json({ id: 'n/o', content: 'One\nTwo' }))
+
+  if (operation === 'create') {
+    await createApplicationNote('a/b', ' One\nTwo ', signal)
+  } else if (operation === 'edit') {
+    await updateApplicationNote('a/b', 'n/o', ' One\nTwo ', signal)
+  } else {
+    await deleteApplicationNote('a/b', 'n/o', signal)
+  }
+
+  expect(new URL(String(fetch.mock.calls[0][0])).pathname).toBe(`/applications/a%2Fb/notes${operation === 'create' ? '' : '/n%2Fo'}`)
+  expect(fetch.mock.calls[0][1]).toMatchObject({ method: operation === 'create' ? 'POST' : operation === 'edit' ? 'PATCH' : 'DELETE', credentials: 'include', signal })
+  expect(fetch.mock.calls[0][1]?.body).toBe(operation === 'delete' ? undefined : JSON.stringify({ content: 'One\nTwo' }))
+})
 
 it('uses the undo endpoint with escaped IDs, cookies and cancellation without a status payload', async () => {
   const signal = new AbortController().signal

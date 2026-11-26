@@ -23,6 +23,24 @@
     "viewAll": "Ver todas",
     "emptyApplications": "Nenhuma candidatura para exibir."
   },
+  "applicationNotes": {
+    "tooLong": "Use no máximo {{limit}} caracteres.",
+    "content": "Conteúdo da anotação",
+    "placeholder": "Adicione uma anotação sobre a candidatura...",
+    "add": "Adicionar nota",
+    "edit": "Editar anotação",
+    "save": "Salvar nota",
+    "saving": "Salvando nota...",
+    "actions": "Ações da anotação",
+    "deleteAction": "Excluir",
+    "delete": "Excluir anotação",
+    "deleteTitle": "Excluir anotação?",
+    "deleteDescription": "Esta anotação será removida permanentemente do histórico da candidatura. Esta ação não poderá ser desfeita.",
+    "deleting": "Excluindo anotação...",
+    "required": "Digite uma anotação não vazia.",
+    "failed": "Não foi possível concluir a operação da anotação. Tente novamente.",
+    "refreshFailed": "A anotação foi salva, mas não foi possível atualizar os dados da candidatura."
+  },
   "applicationDetails": {
     "undo": "Desfazer alteração",
     "undoTitle": "Desfazer alteração de status?",

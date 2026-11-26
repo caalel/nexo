@@ -29,6 +29,44 @@ export interface CreateApplicationInput {
 
 export type UpdateApplicationInput = Partial<Omit<CreateApplicationInput, 'timeZone'>>
 
+export async function createApplicationNote(id: string, content: string, signal: AbortSignal): Promise<void> {
+  const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}/notes`, import.meta.env.VITE_API_URL), {
+    method: 'POST',
+    credentials: 'include',
+    signal,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content: content.trim() }),
+  })
+
+  if (!response.ok) {
+    throw new Error('Could not create application note')
+  }
+}
+
+export async function updateApplicationNote(id: string, noteId: string, content: string, signal: AbortSignal): Promise<void> {
+  const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}/notes/${encodeURIComponent(noteId)}`, import.meta.env.VITE_API_URL), {
+    method: 'PATCH',
+    credentials: 'include',
+    signal,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content: content.trim() }),
+  })
+
+  if (!response.ok) {
+    throw new Error('Could not update application note')
+  }
+}
+
+export async function deleteApplicationNote(id: string, noteId: string, signal: AbortSignal): Promise<void> {
+  const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}/notes/${encodeURIComponent(noteId)}`, import.meta.env.VITE_API_URL), {
+    method: 'DELETE', credentials: 'include', signal,
+  })
+
+  if (!response.ok) {
+    throw new Error('Could not delete application note')
+  }
+}
+
 export async function undoApplicationStatus(id: string, signal: AbortSignal): Promise<Application> {
   const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}/status/undo`, import.meta.env.VITE_API_URL), {
     method: 'POST', credentials: 'include', signal,

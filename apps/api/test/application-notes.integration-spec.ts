@@ -115,6 +115,26 @@ describe('Application notes (PostgreSQL)', () => {
     });
   });
 
+  it('enforces the same trimmed UTF-16 limit for creation and editing', async () => {
+    const application = await createApplication();
+    const url = `/applications/${application.id}/notes`;
+    const { body: note } = await request(app.getHttpServer()).post(url)
+      .set('Cookie', owner.cookie).send({ content: 'Original' }).expect(201);
+
+    for (const content of ['x'.repeat(4999), 'x'.repeat(5000), '😀'.repeat(2500), `${'a'.repeat(4998)}\nb`]) {
+      const input = { content: ` \n${content}\t ` };
+      const created = await request(app.getHttpServer()).post(url).set('Cookie', owner.cookie).send(input).expect(201);
+      const updated = await request(app.getHttpServer()).patch(`${url}/${note.id}`).set('Cookie', owner.cookie).send(input).expect(200);
+      expect(created.body.content).toBe(content);
+      expect(updated.body.content).toBe(content);
+    }
+
+    for (const content of [' \n ', 'x'.repeat(5001), '😀'.repeat(2501)]) {
+      await request(app.getHttpServer()).post(url).set('Cookie', owner.cookie).send({ content }).expect(400);
+      await request(app.getHttpServer()).patch(`${url}/${note.id}`).set('Cookie', owner.cookie).send({ content }).expect(400);
+    }
+  });
+
   it('edits and deletes one note without changing another', async () => {
     const application = await createApplication();
     const first = await prisma.applicationNote.create({ data: { id: randomUUID(), applicationId: application.id, content: 'First', sequence: 1 } });
