@@ -1,10 +1,11 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Headers, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { ApplicationsService } from './applications.service.js';
 import { ApplicationNotePipe, type ApplicationNoteInput } from './application-note.pipe.js';
 import { ChangeApplicationStatusPipe, type ChangeApplicationStatusInput } from './change-application-status.pipe.js';
 import { CreateApplicationPipe, type CreateApplicationInput } from './create-application.pipe.js';
 import { UpdateApplicationPipe, type UpdateApplicationInput } from './update-application.pipe.js';
+import { ApplicationResumePipe, type ApplicationResumeInput } from './application-resume.pipe.js';
 
 @Controller('applications')
 export class ApplicationsController {
@@ -53,6 +54,20 @@ export class ApplicationsController {
     @Body(new ChangeApplicationStatusPipe()) input: ChangeApplicationStatusInput,
   ) {
     return this.applications.changeStatus(session.user.id, id, input);
+  }
+
+  @Patch(':id/resume')
+  changeResume(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body(new ApplicationResumePipe()) input: ApplicationResumeInput,
+    @Headers('content-type') contentType: string | undefined,
+  ) {
+    if (contentType?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
+      throw new BadRequestException('Content-Type must be application/json');
+    }
+
+    return this.applications.changeResume(session.user.id, id, input);
   }
 
   @Post(':id/status/undo')

@@ -2,7 +2,7 @@
 
 This is temporary API documentation. It will be consolidated into the definitive API documentation in a future cycle.
 
-All `/resumes` routes require the existing Better Auth session cookie. The owner is always taken from the authenticated session. There is no application relationship or frontend functionality.
+All `/resumes` routes and application resume association operations require the existing Better Auth session cookie. The owner is always taken from the authenticated session. Upload and association are separate requests; there is no frontend functionality in this cycle.
 
 | Method | Path | Success |
 | --- | --- | --- |
@@ -18,9 +18,33 @@ Upload one file in the `file` field using `multipart/form-data`. Additional file
 
 ## Persistence and ownership
 
-The `Resume` Prisma model maps to `resume`, uses the existing Better Auth ID generator, and stores `content` as Prisma `Bytes` / PostgreSQL `BYTEA`. Its composite index is `(userId, createdAt, id)`. The user foreign key has `ON DELETE CASCADE` and `ON UPDATE CASCADE`, matching existing ownership conventions. The migration only creates this table, index and foreign key. Apply it to the target database using the existing Prisma migration deployment process; integration tests apply it only to the dedicated test database.
+The `Resume` Prisma model maps to `resume`, uses the existing Better Auth ID generator, and stores `content` as Prisma `Bytes` / PostgreSQL `BYTEA`. Its composite index is `(userId, createdAt, id)`. The user foreign key has `ON DELETE CASCADE` and `ON UPDATE CASCADE`, matching existing ownership conventions. Apply migrations to the target database using the existing Prisma migration deployment process; integration tests apply them only to the dedicated test database.
 
 Names and contents may be duplicated. Uploaded names are preserved, including UTF-8 characters; multipart header parameters default to UTF-8, and path stripping is disabled to avoid altering client-supplied names. Names remain untrusted data. There is no update or replacement endpoint. All reads and deletions constrain both the record ID and the session user ID in PostgreSQL. Deleting an owner cascades to their resumes.
+
+## Application resume association
+
+An application has an optional `resumeId`; one resume can be reused by multiple applications. Application representations returned by creation, listing, detail, generic editing, status changes, undo and resume association include `resumeId`, using `null` when unlinked. They never include the resume object or its binary content. Timeline and note responses retain their existing contracts.
+
+`POST /applications` accepts an optional `resumeId` alongside the existing fields (`title`, `company`, `url`, `appliedAt`, `timeZone`). Omission or explicit `null` creates an unlinked application. A non-empty string identifies a resume belonging to the authenticated user. Success remains 201 with the application representation, preserving compatibility with clients that omit this field.
+
+`PATCH /applications/:id/resume` requires `Content-Type: application/json` and a JSON object containing exactly the `resumeId` property:
+
+```json
+{ "resumeId": "resume-id" }
+```
+
+Use `{ "resumeId": null }` to detach. Missing properties, additional properties, invalid bodies, non-JSON requests, incompatible types and blank identifiers return 400. String identifiers are trimmed. Both the application and the supplied resume must belong to the session user; missing or foreign records return 404. Authentication failures return 401. Success returns 200 with the updated application. Association, replacement and detachment are permitted in every application status. Assigning the same resume again or detaching an already unlinked application returns 200 without updating `updatedAt`; effective endpoint changes update `updatedAt`. No association operation writes timeline events or changes event sequence counters.
+
+The generic `PATCH /applications/:id` continues to reject `resumeId`. Application endpoints accept JSON, not multipart uploads. Upload through `POST /resumes` first, then send the returned ID to application creation or the dedicated association endpoint.
+
+The association migration adds a nullable `application.resumeId`, an index on `resumeId`, and a foreign key with `ON DELETE SET NULL` / `ON UPDATE CASCADE`. Existing application records are preserved with `resumeId = null`. Deleting a resume automatically unlinks all associated applications in PostgreSQL without deleting them, updating their `updatedAt`, or writing timeline events. The application does not manually update affected records. Deleting an application leaves its resume intact.
+
+### Transactions and concurrent operations
+
+Creation with a resume and the dedicated association endpoint use Prisma transactions. Before linking, a `SELECT ... WHERE id = ... AND userId = ... FOR SHARE` locks the owned resume without retrieving the PDF, preventing concurrent deletion or ownership changes until commit. Association then takes the existing application `FOR UPDATE` lock with both ID and owner predicates. The resume-before-application order matches resume deletion and its referential action, avoiding an inverted lock order. Detachment only needs the application lock. The current association is compared while holding that lock, so repeated concurrent requests do not cause timestamp updates.
+
+If deletion commits before the resume lock is acquired, association or creation returns 404. If linking acquires the resume lock first, deletion waits for the transaction to commit, then PostgreSQL applies `SetNull`. A successful association response describes the committed operation; a subsequent concurrent deletion may already have unlinked it by the time the client reads the response. No preflight ownership check outside the transaction is relied upon for integrity. Resume ownership has no mutation endpoint.
 
 ## Upload processing and basic PDF structural screening
 

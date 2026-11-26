@@ -76,13 +76,14 @@ model Verification {
 }
 
 model Resume {
-  id        String   @id
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  fileName  String
-  fileSize  Int
-  content   Bytes
-  createdAt DateTime @default(now())
+  id           String        @id
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileName     String
+  fileSize     Int
+  content      Bytes
+  createdAt    DateTime      @default(now())
+  applications Application[]
 
   @@index([userId, createdAt, id])
   @@map("resume")
@@ -118,6 +119,8 @@ model Application {
   id                String                     @id
   userId            String
   user              User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resumeId          String?
+  resume            Resume?                    @relation(fields: [resumeId], references: [id], onDelete: SetNull)
   title             String
   company           String?
   url               String?
@@ -131,6 +134,7 @@ model Application {
   statusHistory     ApplicationStatusHistory[]
   notes             ApplicationNote[]
 
+  @@index([resumeId])
   @@index([userId, createdAt, id])
   @@map("application")
 }

@@ -174,6 +174,7 @@ describe('Applications (PostgreSQL)', () => {
       appliedAt,
       timeZone,
       status: 'AWAITING_RESPONSE',
+      resumeId: null,
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     });
@@ -408,6 +409,7 @@ describe('Applications (PostgreSQL)', () => {
       appliedAt: '2020-02-29',
       timeZone,
       status: application.status,
+      resumeId: null,
       createdAt: application.createdAt.toISOString(),
       updatedAt: application.updatedAt.toISOString(),
     });
@@ -456,6 +458,7 @@ describe('Applications (PostgreSQL)', () => {
       appliedAt: '2020-01-01',
       timeZone,
       status: original.status,
+      resumeId: null,
       createdAt: original.createdAt.toISOString(),
       updatedAt: expect.any(String),
     });

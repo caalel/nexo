@@ -8,6 +8,7 @@ import type { ApplicationTimelineEvent, ApplicationTimelineResponse } from './ap
 import type { ChangeApplicationStatusInput } from './change-application-status.pipe.js';
 import type { CreateApplicationInput } from './create-application.pipe.js';
 import type { UpdateApplicationInput } from './update-application.pipe.js';
+import type { ApplicationResumeInput } from './application-resume.pipe.js';
 
 const applicationSelect = {
   id: true,
@@ -17,6 +18,7 @@ const applicationSelect = {
   appliedAt: true,
   timeZone: true,
   status: true,
+  resumeId: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.ApplicationSelect;
@@ -32,6 +34,7 @@ const noteSelect = {
 type SelectedApplication = Prisma.ApplicationGetPayload<{ select: typeof applicationSelect }>;
 
 interface LockedApplication {
+  resumeId: string | null;
   status: ApplicationStatus;
   appliedAt: Date;
   timeZone: string;
@@ -51,9 +54,9 @@ export class ApplicationsService {
   constructor(private readonly prisma: PrismaService) {}
 
   private async lockApplication(tx: Prisma.TransactionClient, userId: string, id: string): Promise<LockedApplication> {
-    // Event writers and date edits share this lock.
+    // Event writers, date edits and resume association changes share this lock.
     const rows = await tx.$queryRaw<LockedApplication[]>`
-      SELECT "status", "appliedAt", "timeZone", "lastEventSequence", "lastEventAt" FROM "application"
+      SELECT "status", "appliedAt", "timeZone", "lastEventSequence", "lastEventAt", "resumeId" FROM "application"
       WHERE "id" = ${id} AND "userId" = ${userId}
       FOR UPDATE
     `;
@@ -85,9 +88,48 @@ export class ApplicationsService {
   }
 
   async create(userId: string, input: CreateApplicationInput) {
-    const application = await this.prisma.application.create({
-      data: { ...input, id: generateId(), userId, status: 'AWAITING_RESPONSE' },
-      select: applicationSelect,
+    const application = await this.prisma.$transaction(async (tx) => {
+      if (input.resumeId !== null) {
+        await this.lockResume(tx, userId, input.resumeId);
+      }
+
+      return tx.application.create({
+        data: { ...input, id: generateId(), userId, status: 'AWAITING_RESPONSE' },
+        select: applicationSelect,
+      });
+    });
+
+    return toResponse(application);
+  }
+
+  private async lockResume(tx: Prisma.TransactionClient, userId: string, id: string) {
+    // Lock the resume before the application, matching the order of a resume deletion and its SetNull action.
+    // FOR SHARE also prevents ownership changes until the association transaction commits.
+    const rows = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "resume" WHERE "id" = ${id} AND "userId" = ${userId} FOR SHARE
+    `;
+
+    if (!rows[0]) {
+      throw new NotFoundException('Resume not found');
+    }
+  }
+
+  async changeResume(userId: string, id: string, input: ApplicationResumeInput) {
+    const application = await this.prisma.$transaction(async (tx) => {
+      if (input.resumeId !== null) {
+        await this.lockResume(tx, userId, input.resumeId);
+      }
+
+      const locked = await this.lockApplication(tx, userId, id);
+      if (locked.resumeId === input.resumeId) {
+        return tx.application.findFirstOrThrow({ where: { id, userId }, select: applicationSelect });
+      }
+
+      return tx.application.update({
+        where: { id, userId },
+        data: { resumeId: input.resumeId },
+        select: applicationSelect,
+      });
     });
 
     return toResponse(application);
