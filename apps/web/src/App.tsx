@@ -8,6 +8,7 @@ import { Dashboard } from './features/dashboard/dashboard'
 import { Opportunities } from './features/opportunities/opportunities'
 import { Applications } from './features/applications/applications'
 import { ApplicationDetails } from './features/applications/application-details'
+import { Resumes } from './features/resumes/resumes'
 
 export default function App() {
   const { t } = useTranslation()
@@ -25,10 +26,7 @@ export default function App() {
           <Route path="/opportunities" element={<Opportunities />} />
           <Route path="/applications" element={<Applications />} />
           <Route path="/applications/:id" element={<ApplicationDetails />} />
-          <Route
-            path="/resumes"
-            element={<h1 className="wrap-anywhere font-display text-2xl font-normal leading-tight sm:text-3xl">{t('navigation.resumes')}</h1>}
-          />
+          <Route path="/resumes" element={<Resumes />} />
         </Route>
       </Route>
       <Route

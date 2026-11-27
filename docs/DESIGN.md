@@ -129,6 +129,8 @@ Dialog close buttons are 40px (`size-10`) and have a neutral hover/disabled trea
 
 ### Fields
 
+File selection uses a rounded, dashed control outline with a neutral upload icon, centered instructions, a named native file input, and secondary format/size help. Keep conventional selection keyboard accessible alongside drag and drop, with a visible focus outline around the selection control. After selection, show the wrapping file name, secondary size, and an explicit removal action. Pending selection controls remain readable and unavailable; validation and request errors stay inside the dialog.
+
 - Single-line fields: `h-11 w-full rounded-lg`, `surface` fill, `px-3.5 text-sm`, readable opaque placeholder, `border-control` boundary.
 - Enabled valid fields: `border-hover` on hover and `focus` border on keyboard focus. Error fields retain the red error border while the outer focus outline remains visible.
 - Textareas: same surface, radius, typography, border, and interaction colors; `px-3.5 py-3` and vertical resizing. The archive textarea starts at three rows.
@@ -199,6 +201,8 @@ Status triggers have a 44px minimum height (`min-h-11`) while retaining their ex
 ### Tables and indicators
 
 The application table uses a full-width, shrinkable, max-width-constrained overflow region. Allow horizontal scrolling there only when intrinsic table content needs it; never make the whole page scroll sideways. Keep table semantics, named region, keyboard focus, headers, soft horizontal separators, and comfortable cell padding (`px-4`, `sm:px-6`, row padding around 12-16px).
+
+The resume library places a quiet count immediately above its table, with whitespace separating the page header from the content. File rows pair a neutral document icon with a wrapping main-text name and secondary format/size metadata. Keep direct download and contextual actions together in a compact trailing column with 44px targets. Below `sm`, move the added date beneath the file metadata; keep actions available without widening the page. Row-level processing is announced beside the affected file.
 
 Below `sm`, the date is shown under the company instead of in a separate column. Badges keep their labels on one line; titles/company content can wrap anywhere. Application indicators use two grid columns and four at `lg`, shrinkable cards, wrapping labels, and display numerals.
 
