@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { listApplications, type Application } from './applications-api'
+import { listApplications, type Application, type ApplicationStatus } from './applications-api'
 import { ApplicationStatusBadge } from './application-status-badge'
 import { statusPresentation } from './application-status'
 import { ApplicationJobLink } from './application-job-link'
@@ -17,6 +17,18 @@ export function Applications() {
   const [attempt, setAttempt] = useState(0)
   const [creating, setCreating] = useState(false)
   const [createdApplicationTarget, setCreatedApplicationTarget] = useState<Opportunity | null>(null)
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<ApplicationStatus | ''>('')
+  const searchInput = useRef<HTMLInputElement>(null)
+  const searchTerm = search.trim().toLowerCase()
+  const filteredApplications = applications.filter((application) => {
+    const matchesSearch = !searchTerm
+      || application.title.toLowerCase().includes(searchTerm)
+      || (application.company?.toLowerCase().includes(searchTerm) ?? false)
+    const matchesStatus = !statusFilter || application.status === statusFilter
+
+    return matchesSearch && matchesStatus
+  })
   const indicators = [
     { key: 'total', count: applications.length, marker: 'bg-nexo-muted' },
     {
@@ -141,6 +153,70 @@ export function Applications() {
       )}
 
       {status === 'ready' && applications.length > 0 && (
+        <div className="mb-6 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
+          <div className="grid min-w-0 flex-1 gap-2">
+            <label htmlFor="applications-search" className="text-sm font-medium">{t('applications.search')}</label>
+            <div className="relative min-w-0">
+              <svg
+                className="pointer-events-none absolute top-3.5 left-3.5 size-4 fill-none stroke-current text-nexo-muted"
+                viewBox="0 0 24 24"
+                strokeWidth="1.65"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="10.5" cy="10.5" r="6.5" />
+                <path d="m16 16 4 4" />
+              </svg>
+              <input
+                ref={searchInput}
+                id="applications-search"
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t('applications.searchPlaceholder')}
+                className="h-11 w-full min-w-0 rounded-lg border border-nexo-border-control bg-nexo-surface pr-3.5 pl-10 text-sm text-nexo-text placeholder:text-nexo-muted hover:border-nexo-border-hover focus-visible:border-nexo-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
+              />
+            </div>
+          </div>
+          <div className="grid w-full min-w-0 gap-2 sm:w-auto sm:shrink-0">
+            <label htmlFor="applications-status-filter" className="text-sm font-medium">{t('applications.filterStatus')}</label>
+            <select
+              id="applications-status-filter"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value as ApplicationStatus | '')}
+              className="h-11 w-full min-w-0 rounded-lg border border-nexo-border-control bg-nexo-surface px-3.5 text-sm text-nexo-text hover:border-nexo-border-hover focus-visible:border-nexo-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
+            >
+              <option value="">{t('applications.allStatuses')}</option>
+              {(Object.keys(statusPresentation) as ApplicationStatus[]).map((value) => (
+                <option key={value} value={value}>{t(`applications.statuses.${value}`)}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+
+      {status === 'ready' && applications.length > 0 && filteredApplications.length === 0 && (
+        <div className="rounded-xl border border-nexo-border bg-nexo-surface px-6 py-16 text-center">
+          <div role="status">
+            <h2 className="font-display text-lg font-normal sm:text-xl">{t('applications.noResults')}</h2>
+            <p className="mt-2 text-sm leading-relaxed text-nexo-muted">{t('applications.noResultsDescription')}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('')
+              setStatusFilter('')
+              searchInput.current?.focus()
+            }}
+            className="mt-6 inline-flex min-h-11 min-w-0 cursor-pointer items-center justify-center rounded-lg border border-nexo-border-control bg-nexo-surface px-5 py-2 text-sm font-medium wrap-anywhere text-nexo-text hover:bg-nexo-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
+          >
+            {t('applications.clearFilters')}
+          </button>
+        </div>
+      )}
+
+      {status === 'ready' && filteredApplications.length > 0 && (
         <div
           role="region"
           aria-label={t('applications.list')}
@@ -156,7 +232,7 @@ export function Applications() {
               </tr>
             </thead>
             <tbody className="divide-y divide-nexo-border/40">
-              {applications.map((application) => (
+              {filteredApplications.map((application) => (
                 <tr key={application.id}>
                   <td className="px-4 py-3.5 sm:px-6 sm:py-4">
                     <Link

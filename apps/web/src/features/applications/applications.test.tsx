@@ -164,6 +164,113 @@ afterEach(() => {
   window.history.replaceState(null, '', '/')
 })
 
+const filterApplications = [
+  { ...application, id: 'z', title: 'Frontend engineer', company: null, status: 'IN_PROGRESS' },
+  { ...application, id: 'b', title: 'Backend engineer', company: 'Nexo Labs', status: 'AWAITING_RESPONSE' },
+  { ...application, id: 'a', title: 'Platform developer', company: 'Nexo Studio', status: 'IN_PROGRESS' },
+]
+
+function visibleTitles() {
+  return within(screen.getByRole('table')).getAllByRole('row').slice(1)
+    .map((row) => within(row).getAllByRole('cell')[0].querySelector('a')?.textContent)
+}
+
+it.each([
+  ['Backend engineer', ['Backend engineer']],
+  ['Nexo Labs', ['Backend engineer']],
+  ['end eng', ['Frontend engineer', 'Backend engineer']],
+  ['nExO', ['Backend engineer', 'Platform developer']],
+  ['  BACKEND  ', ['Backend engineer']],
+  ['  nExO La  ', ['Backend engineer']],
+  ['frontend', ['Frontend engineer']],
+  ['', ['Frontend engineer', 'Backend engineer', 'Platform developer']],
+  ['   ', ['Frontend engineer', 'Backend engineer', 'Platform developer']],
+])('searches loaded titles and optional companies for %j without requests', async (term, titles) => {
+  fetch.mockResolvedValueOnce(Response.json(filterApplications))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await screen.findByRole('table')
+  const search = screen.getByRole('searchbox', { name: i18n.t('applications.search') })
+
+  await user.type(search, 'unmatched')
+
+  expect(screen.queryByRole('table')).toBeNull()
+  expect(screen.getByRole('status').textContent).toContain(i18n.t('applications.noResults'))
+
+  await user.clear(search)
+  if (term) {
+    await user.type(search, term)
+  }
+
+  expect(visibleTitles()).toEqual(titles)
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it.each([
+  'AWAITING_RESPONSE', 'IN_PROGRESS', 'OFFER_RECEIVED', 'HIRED', 'REJECTED', 'WITHDRAWN', 'NO_RESPONSE',
+] as const)('filters %s and restores API order with all statuses without requests', async (status) => {
+  const statuses = ['AWAITING_RESPONSE', 'IN_PROGRESS', 'OFFER_RECEIVED', 'HIRED', 'REJECTED', 'WITHDRAWN', 'NO_RESPONSE'] as const
+  const records = statuses.map((value, index) => ({ ...application, id: `record-${index}`, title: `Role ${index}`, status: value }))
+  fetch.mockResolvedValueOnce(Response.json(records))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await screen.findByRole('table')
+  const select = screen.getByRole<HTMLSelectElement>('combobox', { name: i18n.t('applications.filterStatus') })
+
+  expect(select.value).toBe('')
+  expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual([
+    i18n.t('applications.allStatuses'), ...statuses.map((value) => i18n.t(`applications.statuses.${value}`)),
+  ])
+
+  await user.selectOptions(select, status)
+
+  expect(visibleTitles()).toEqual([`Role ${statuses.indexOf(status)}`])
+  expect(within(screen.getByRole('article', { name: i18n.t('applications.summary.total') })).getByText('7')).toBeDefined()
+
+  await user.selectOptions(select, '')
+
+  expect(visibleTitles()).toEqual(records.map((record) => record.title))
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it.each(['pt-BR', 'en'])('combines controls, announces no matches and clears both by keyboard in %s', async (language) => {
+  await i18n.changeLanguage(language)
+  fetch.mockResolvedValueOnce(Response.json(filterApplications))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await screen.findByRole('table')
+  const search = screen.getByRole<HTMLInputElement>('searchbox', { name: i18n.t('applications.search') })
+  const select = screen.getByRole<HTMLSelectElement>('combobox', { name: i18n.t('applications.filterStatus') })
+
+  search.focus()
+  await user.type(search, 'nexo')
+  await user.tab()
+
+  expect(document.activeElement).toBe(select)
+
+  await user.selectOptions(select, 'IN_PROGRESS')
+
+  expect(visibleTitles()).toEqual(['Platform developer'])
+
+  await user.selectOptions(select, 'HIRED')
+
+  expect(screen.queryByRole('table')).toBeNull()
+  expect(screen.getByRole('status').textContent).toContain(i18n.t('applications.noResults'))
+  expect(screen.getByText(i18n.t('applications.noResultsDescription'))).toBeDefined()
+  expect(screen.queryByText(i18n.t('applications.empty'))).toBeNull()
+  await user.tab()
+
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: i18n.t('applications.clearFilters') }))
+
+  await user.keyboard('{Enter}')
+
+  expect(search.value).toBe('')
+  expect(select.value).toBe('')
+  expect(document.activeElement).toBe(search)
+  expect(visibleTitles()).toEqual(filterApplications.map((record) => record.title))
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
 it('loads applications with session cookies and displays the table in API order', async () => {
   let complete!: (response: Response) => void
   fetch.mockReturnValueOnce(new Promise<Response>((resolve) => { complete = resolve }))

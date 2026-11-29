@@ -144,6 +144,8 @@ The time zone selector uses a native `select` with the same 44px field dimension
 
 An optional context selector at the start of a dialog form uses the same native select treatment, with helper text below it and a `border-nexo-border/30` separator before the detail fields.
 
+List search and filter controls sit above the results with visible labels and the standard field treatment. Stack them with `gap-2` on narrow screens. From `sm`, align the controls along their bottom edge in one row, letting search fill the remaining width and keeping the filter at its natural content width on the right. Search fields use a decorative magnifying glass inside the left edge, with input padding reserving its space; status filters use a native select. Distinguish an empty collection from no matching results. The latter keeps the controls visible, announces explanatory feedback, and offers a secondary action to clear the controls and return focus to search.
+
 ## 6. Dialogs
 
 Application edit/delete dialogs and create, edit, archive, and delete opportunity dialogs share the same visual structure:
