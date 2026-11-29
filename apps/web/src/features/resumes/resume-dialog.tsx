@@ -2,16 +2,17 @@ import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavigationIcon } from '../../layouts/navigation-icon'
 import { deleteResume, ResumeRequestError, uploadResume, type Resume } from './resumes-api'
-import { formatResumeSize, MAX_RESUME_SIZE } from './resume-format'
+import { validateResumeFiles, type ResumeFileError } from './resume-format'
+import { ResumeFilePicker } from './resume-file-picker'
 
-type FileError = 'required' | 'emptyFile' | 'multiple' | 'tooLarge'
+type FileError = ResumeFileError
 
 export function ResumeDialog({ resume, onClose, onSaved }: {
   resume?: Resume
   onClose: () => void
   onSaved: () => void
 }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const dialog = useRef<HTMLDialogElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -48,16 +49,7 @@ export function ResumeDialog({ resume, onClose, onSaved }: {
       return
     }
     const selected = files?.[0]
-    let invalid: FileError | null = null
-    if (!selected) {
-      invalid = 'required'
-    } else if (files?.length !== 1) {
-      invalid = 'multiple'
-    } else if (selected.size === 0) {
-      invalid = 'emptyFile'
-    } else if (selected.size > MAX_RESUME_SIZE) {
-      invalid = 'tooLarge'
-    }
+    const invalid = validateResumeFiles(files)
     setError(invalid)
     setFile(invalid ? null : selected ?? null)
     if (input.current) {
@@ -141,54 +133,14 @@ export function ResumeDialog({ resume, onClose, onSaved }: {
       </header>
       <form onSubmit={submit} aria-label={title} aria-busy={pending} className="grid gap-4">
         {!resume && (
-          <div
-            role="group"
-            aria-label={t('resumes.drop')}
-            onDragOver={(event) => { event.preventDefault() }}
-            onDrop={(event) => {
-              event.preventDefault()
-              if (!submitting.current) {
-                select(event.dataTransfer.files)
-              }
-            }}
-            className="min-w-0 rounded-xl border border-dashed border-nexo-border-control p-6 text-center"
-          >
-            {file ? (
-              <div className="min-w-0">
-                <p className="wrap-anywhere text-sm font-medium">{file.name}</p>
-                <p className="mt-1 text-xs text-nexo-muted">{formatResumeSize(file.size, i18n.resolvedLanguage)}</p>
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => {
-                    setFile(null)
-                    setError(null)
-                    input.current?.focus()
-                  }}
-                  className="mt-3 min-h-11 cursor-pointer rounded-lg px-3 text-sm text-nexo-action enabled:hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:text-nexo-muted"
-                >{t('resumes.remove')}</button>
-              </div>
-            ) : (
-              <>
-                <svg aria-hidden="true" viewBox="0 0 24 24" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" className="mx-auto mb-3 size-6 fill-none stroke-current text-nexo-muted"><path d="M12 16V3m-5 5 5-5 5 5M4 16v4h16v-4" /></svg>
-                <p className="text-sm">{t('resumes.drop')}</p>
-              </>
-            )}
-            <label className={`relative mt-1 inline-flex min-h-11 max-w-full items-center rounded-lg px-2 text-sm font-medium wrap-anywhere focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-nexo-focus ${pending ? 'cursor-not-allowed text-nexo-muted' : 'cursor-pointer text-nexo-action'}`}>
-              {t('resumes.select')}
-              <input
-                ref={input}
-                type="file"
-                accept=".pdf,application/pdf"
-                disabled={pending}
-                aria-invalid={Boolean(error)}
-                aria-describedby={`${titleId}-hint${error ? ` ${titleId}-error` : ''}`}
-                onChange={(event) => select(event.currentTarget.files)}
-                className="absolute inset-0 w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
-              />
-            </label>
-            <p id={`${titleId}-hint`} className="mt-2 text-xs text-nexo-muted">{t('resumes.hint')}</p>
-          </div>
+          <ResumeFilePicker file={file} pending={pending} error={Boolean(error)} errorId={`${titleId}-error`} inputRef={input} onSelect={(files) => {
+            if (files === null) {
+              setFile(null)
+              setError(null)
+            } else {
+              select(files)
+            }
+          }} />
         )}
         {error && <p id={`${titleId}-error`} role="alert" className="text-sm text-nexo-error">{t(`resumes.${error}`)}</p>}
         {pending && <p role="status" className="text-sm text-nexo-muted">{t(resume ? 'resumes.deleting' : 'resumes.uploading')}</p>}

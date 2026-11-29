@@ -9,6 +9,7 @@ import type { Application, ApplicationTimelineEvent } from './applications-api'
 const { useSession } = vi.hoisted(() => ({ useSession: vi.fn() }))
 vi.mock('../../lib/auth-client', () => ({ authClient: { useSession } }))
 const application: Application = {
+  resumeId: null,
   id: 'one', title: 'Engineer', company: null, url: null, appliedAt: '2020-01-01', timeZone: 'UTC',
   status: 'OFFER_RECEIVED', createdAt: '2020-01-01T12:00:00Z', updatedAt: '2020-01-03T12:00:00Z',
 }

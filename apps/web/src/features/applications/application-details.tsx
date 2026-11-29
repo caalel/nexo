@@ -8,6 +8,7 @@ import { ApplicationJobLink } from './application-job-link'
 import { formatApplicationDate } from './application-date'
 import { ApplicationDetailsActions } from './application-details-actions'
 import { ApplicationHistory } from './application-history'
+import { ApplicationResume } from './application-resume'
 
 export function ApplicationDetails() {
   const { id } = useParams<{ id: string }>()
@@ -18,7 +19,7 @@ export function ApplicationDetails() {
   }
 
   // Remount to clear private data immediately when the account or record changes.
-  return <ApplicationDetailsContent key={`${session?.user.id}:${id}`} id={id} />
+  return <ApplicationDetailsContent key={`${session?.user.id}:${session?.session?.id ?? ''}:${id}`} id={id} />
 }
 
 function ApplicationDetailsContent({ id }: { id: string }) {
@@ -190,6 +191,15 @@ function ApplicationDetailsContent({ id }: { id: string }) {
                   </dd>
                 </div>
               </dl>
+              <ApplicationResume application={application} unavailable={operationPending} beginOperation={beginOperation} endOperation={endOperation} onChanged={(updated) => {
+                noteRefresh.current?.abort()
+                noteRefresh.current = null
+                setNoteRefreshFailed(false)
+                setApplication(updated)
+                if (updated === null) {
+                  setStatus('not-found')
+                }
+              }} />
             </section>
             <section aria-labelledby="application-history" className="min-w-0 pt-6 lg:order-1 lg:col-span-2 lg:pt-0 lg:pr-6">
               <h2 id="application-history" tabIndex={-1} className="font-display text-xl font-normal sm:text-2xl">{t('applicationDetails.history')}</h2>

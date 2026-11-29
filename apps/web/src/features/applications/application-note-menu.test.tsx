@@ -11,6 +11,12 @@ it('permanently closes when unavailable and ignores unavailable keyboard events'
   fireEvent.click(screen.getByRole('button'))
   expect(screen.getByRole('menu')).toBeDefined()
   rerender(<ApplicationNoteMenu unavailable onSelect={onSelect} />)
+  const disabled = screen.getByRole<HTMLButtonElement>('button')
+  expect(disabled.disabled).toBe(true)
+  for (const token of ['disabled:cursor-not-allowed', 'disabled:bg-nexo-surface-muted', 'disabled:text-nexo-muted']) {
+    expect(disabled.classList.contains(token)).toBe(true)
+  }
+  fireEvent.click(disabled)
   fireEvent.keyDown(screen.getByRole('button'), { key: 'ArrowDown' })
   rerender(<ApplicationNoteMenu unavailable={false} onSelect={onSelect} />)
   expect(screen.queryByRole('menu')).toBeNull()

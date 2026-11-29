@@ -9,6 +9,7 @@ export type ApplicationStatus =
 
 export interface Application {
   id: string
+  resumeId: string | null
   title: string
   company: string | null
   url: string | null
@@ -20,6 +21,7 @@ export interface Application {
 }
 
 export interface CreateApplicationInput {
+  resumeId?: string | null
   title: string
   company: string | null
   url: string | null
@@ -27,7 +29,24 @@ export interface CreateApplicationInput {
   timeZone: string
 }
 
-export type UpdateApplicationInput = Partial<Omit<CreateApplicationInput, 'timeZone'>>
+export type UpdateApplicationInput = Partial<Omit<CreateApplicationInput, 'timeZone' | 'resumeId'>>
+
+export async function associateApplicationResume(id: string, resumeId: string | null, signal: AbortSignal): Promise<Application> {
+  const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}/resume`, import.meta.env.VITE_API_URL), {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ resumeId }),
+    signal,
+  })
+  if (response.status === 404) {
+    throw new ApplicationMutationError('unavailable')
+  }
+  if (!response.ok) {
+    throw new Error('Could not associate application resume')
+  }
+  return response.json()
+}
 
 export async function createApplicationNote(id: string, content: string, signal: AbortSignal): Promise<void> {
   const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}/notes`, import.meta.env.VITE_API_URL), {
@@ -171,14 +190,18 @@ export async function deleteApplication(id: string, signal: AbortSignal): Promis
   }
 }
 
-export async function createApplication(input: CreateApplicationInput): Promise<Application> {
+export async function createApplication(input: CreateApplicationInput, signal?: AbortSignal): Promise<Application> {
   const response = await fetch(new URL('/applications', import.meta.env.VITE_API_URL), {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
+    signal,
   })
 
+  if (response.status === 404) {
+    throw new ApplicationMutationError('unavailable')
+  }
   if (!response.ok) {
     throw new Error('Could not create application')
   }
@@ -215,5 +238,14 @@ export async function getApplication(id: string, signal: AbortSignal): Promise<A
     throw new Error('Could not load application')
   }
 
-  return response.json()
+  const data: Application | null = await response.json()
+  // Only a complete, matching application response can update the current application.
+  if (!data || data.id !== id || (data.resumeId !== null && typeof data.resumeId !== 'string')
+    || typeof data.title !== 'string' || (data.company !== null && typeof data.company !== 'string')
+    || (data.url !== null && typeof data.url !== 'string') || typeof data.appliedAt !== 'string'
+    || typeof data.timeZone !== 'string' || typeof data.createdAt !== 'string' || typeof data.updatedAt !== 'string'
+    || !['AWAITING_RESPONSE', 'IN_PROGRESS', 'OFFER_RECEIVED', 'REJECTED', 'WITHDRAWN', 'HIRED', 'NO_RESPONSE'].includes(data.status)) {
+    throw new Error('Unexpected application response')
+  }
+  return data
 }

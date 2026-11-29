@@ -1,4 +1,26 @@
 {
+  "applicationResume": {
+    "title": "Currículo",
+    "optional": "Currículo (opcional)",
+    "noneSelected": "Nenhum currículo selecionado",
+    "none": "Nenhum currículo associado.",
+    "add": "Adicionar novo currículo",
+    "associate": "Associar currículo",
+    "replace": "Substituir currículo",
+    "unlink": "Desvincular currículo",
+    "unlinkTitle": "Desvincular currículo?",
+    "unlinkDescription": "O currículo será removido apenas desta candidatura e continuará disponível na biblioteca.",
+    "selectDescription": "Selecione um currículo da biblioteca ou adicione um novo.",
+    "loading": "Carregando currículos...",
+    "empty": "Nenhum currículo disponível na biblioteca.",
+    "loadFailed": "Não foi possível carregar toda a biblioteca. Tente novamente, use um currículo disponível ou continue sem currículo.",
+    "loadFailedRequired": "Não foi possível carregar toda a biblioteca. Tente novamente, selecione um currículo disponível ou adicione um novo.",
+    "unavailable": "O currículo anteriormente selecionado não está mais disponível. Selecione outro ou continue sem currículo.",
+    "unavailableRequired": "O currículo anteriormente selecionado não está mais disponível. Selecione outro ou adicione um novo.",
+    "metadataFailed": "Não foi possível carregar o currículo associado.",
+    "failed": "Não foi possível atualizar o currículo da candidatura. Tente novamente.",
+    "saving": "Atualizando currículo..."
+  },
   "resumes": {
     "description": "Gerencie suas versões de currículo.",
     "add": "Adicionar currículo",

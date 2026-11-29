@@ -10,6 +10,7 @@ const { useSession } = vi.hoisted(() => ({ useSession: vi.fn() }))
 vi.mock('../../lib/auth-client', () => ({ authClient: { useSession } }))
 
 const application = {
+  resumeId: null,
   id: 'one', title: 'Engineer', company: null, url: null, appliedAt: '2020-01-01',
   timeZone: 'America/Los_Angeles', status: 'HIRED',
   createdAt: '2020-01-01T12:00:00Z', updatedAt: '2020-01-01T12:00:00Z',

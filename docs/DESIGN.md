@@ -131,6 +131,8 @@ Dialog close buttons are 40px (`size-10`) and have a neutral hover/disabled trea
 
 File selection uses a rounded, dashed control outline with a neutral upload icon, centered instructions, a named native file input, and secondary format/size help. Keep conventional selection keyboard accessible alongside drag and drop, with a visible focus outline around the selection control. After selection, show the wrapping file name, secondary size, and an explicit removal action. Pending selection controls remain readable and unavailable; validation and request errors stay inside the dialog.
 
+Optional file attachments pair a labeled native select with a quiet upload action beneath it. Expand file selection inline within the current dialog, keeping its surrounding fields visible and avoiding stacked modals. Give the inline upload its own Cancel and confirmation actions, keep feedback adjacent, and return focus to the select when the inline panel closes. Show only one set of confirmation and cancellation actions at a time: hide the main form footer while the inline upload actions are visible, and restore it when the inline panel closes.
+
 - Single-line fields: `h-11 w-full rounded-lg`, `surface` fill, `px-3.5 text-sm`, readable opaque placeholder, `border-control` boundary.
 - Enabled valid fields: `border-hover` on hover and `focus` border on keyboard focus. Error fields retain the red error border while the outer focus outline remains visible.
 - Textareas: same surface, radius, typography, border, and interaction colors; `px-3.5 py-3` and vertical resizing. The archive textarea starts at three rows.
@@ -225,6 +227,8 @@ Use explicit localized text for field/request errors, with `error` color and exi
 Positive outcomes can use olive; ordinary success/information may remain neutral (the signup success message currently uses main text). Warnings require a real need for caution or action. Loading and empty states use readable secondary text and existing status semantics; color or animation alone must not convey meaning.
 
 ## 8. Focus and accessibility
+
+An auxiliary resume section in the application information column uses a small sans-serif heading, secondary empty copy, and a compact content-width row for a document icon, wrapping main-text file name, direct download, and contextual actions. Use a quiet separator and spacing within the existing information surface rather than a separate card. Keep 44px action targets, shrinkable text, and no secondary file metadata. An empty section offers a textual association action with a small plus icon.
 
 - Keyboard focus uses an opaque 2px `focus` outline with a 2px offset. Do not clip it with ancestors or substitute faint rings. The offset separates focus from filled actions.
 - Preserve native keyboard behavior, menu/tab selection, labels, named icon controls, alerts/status announcements, and logical heading order. Decorative SVGs must not create redundant accessible names.

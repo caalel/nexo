@@ -9,7 +9,7 @@ vi.mock('../../lib/auth-client', () => ({ authClient: { useSession: () => ({ dat
 const fetch = vi.fn<typeof globalThis.fetch>()
 let content: string | null
 let updatedAt: string
-const application = { id: 'one', title: 'Engineer', company: null, url: null, appliedAt: '2020-01-01', timeZone: 'UTC', status: 'AWAITING_RESPONSE', createdAt: '2020-01-01T12:00:00Z', updatedAt: '2020-01-01T12:00:00Z' }
+const application = { id: 'one', resumeId: null, title: 'Engineer', company: null, url: null, appliedAt: '2020-01-01', timeZone: 'UTC', status: 'AWAITING_RESPONSE', createdAt: '2020-01-01T12:00:00Z', updatedAt: '2020-01-01T12:00:00Z' }
 beforeEach(async () => {
   content = 'Original note'
   updatedAt = application.updatedAt

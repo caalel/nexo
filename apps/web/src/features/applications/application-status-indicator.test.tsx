@@ -7,6 +7,7 @@ import type { Application, ApplicationStatus } from './applications-api'
 
 function indicator(status: ApplicationStatus) {
   const application: Application = {
+    resumeId: null,
     id: 'one', title: 'Role', company: null, url: null, appliedAt: '2020-01-01',
     timeZone: 'UTC', status, createdAt: '2020-01-01T00:00:00Z', updatedAt: '2020-01-01T00:00:00Z',
   }

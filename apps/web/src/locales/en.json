@@ -1,4 +1,26 @@
 {
+  "applicationResume": {
+    "title": "Resume",
+    "optional": "Resume (optional)",
+    "noneSelected": "No resume selected",
+    "none": "No resume associated.",
+    "add": "Add new resume",
+    "associate": "Associate resume",
+    "replace": "Replace resume",
+    "unlink": "Unlink resume",
+    "unlinkTitle": "Unlink resume?",
+    "unlinkDescription": "The resume will be removed only from this application and will remain available in the library.",
+    "selectDescription": "Select a resume from the library or add a new one.",
+    "loading": "Loading resumes...",
+    "empty": "No resumes available in the library.",
+    "loadFailed": "Could not load the entire library. Try again, use an available resume or continue without a resume.",
+    "loadFailedRequired": "Could not load the entire library. Try again, select an available resume or add a new one.",
+    "unavailable": "The previously selected resume is no longer available. Select another or continue without a resume.",
+    "unavailableRequired": "The previously selected resume is no longer available. Select another or add a new one.",
+    "metadataFailed": "Could not load the associated resume.",
+    "failed": "Could not update the application resume. Please try again.",
+    "saving": "Updating resume..."
+  },
   "resumes": {
     "description": "Manage your resume versions.",
     "add": "Add resume",

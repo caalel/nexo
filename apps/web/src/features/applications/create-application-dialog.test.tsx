@@ -238,7 +238,12 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-11-24T12:00:00Z'))
   fetch.mockReset().mockResolvedValue(Response.json(application, { status: 201 }))
-  vi.stubGlobal('fetch', fetch)
+  vi.stubGlobal('fetch', (url: RequestInfo | URL, options?: RequestInit) => {
+    if (new URL(String(url)).pathname === '/resumes') {
+      return Promise.resolve(Response.json([]))
+    }
+    return fetch(url, options)
+  })
   await i18n.changeLanguage('pt-BR')
   HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) { this.open = true })
   HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) { this.open = false })
@@ -253,7 +258,7 @@ afterEach(() => {
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'close')
 })
 
-function fill(field: keyof CreateApplicationInput, value: string) {
+function fill(field: keyof Omit<CreateApplicationInput, 'resumeId'>, value: string) {
   fireEvent.change(screen.getByLabelText(i18n.t(`applications.${field}`)), { target: { value } })
 }
 

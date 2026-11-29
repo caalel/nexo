@@ -18,5 +18,6 @@ export function SessionRoute({ requireSession }: { requireSession: boolean }) {
     return <Navigate to={requireSession ? '/login' : '/dashboard'} replace />
   }
 
-  return <Outlet />
+  // A different session must not inherit private form drafts from the previous one.
+  return <Outlet key={`${session?.user.id}:${session?.session?.id ?? ''}`} />
 }

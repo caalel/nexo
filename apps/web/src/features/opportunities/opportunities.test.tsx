@@ -50,7 +50,7 @@ async function saveApplication(user: ReturnType<typeof userEvent.setup>) {
 it.each(['pt-BR', 'en'])('prefills editable application fields and preserves date and zone defaults in %s', async (language) => {
   await i18n.changeLanguage(language)
   const user = await startApplication()
-  const field = (name: keyof CreateApplicationInput) => within(screen.getByRole('dialog')).getByLabelText<HTMLInputElement>(i18n.t(`applications.${name}`))
+  const field = (name: keyof Omit<CreateApplicationInput, 'resumeId'>) => within(screen.getByRole('dialog')).getByLabelText<HTMLInputElement>(i18n.t(`applications.${name}`))
   expect(field('title').value).toBe(opportunity.title)
   expect(field('company').value).toBe(opportunity.company)
   expect(field('url').value).toBe(opportunity.url)
@@ -66,7 +66,7 @@ it.each(['pt-BR', 'en'])('prefills editable application fields and preserves dat
     appliedAt: '2020-01-02',
     timeZone: 'Europe/London',
   }
-  for (const name of Object.keys(editedValues) as (keyof CreateApplicationInput)[]) {
+  for (const name of Object.keys(editedValues) as (keyof Omit<CreateApplicationInput, 'resumeId'>)[]) {
     fireEvent.change(field(name), { target: { value: editedValues[name] } })
   }
   const dialog = await saveApplication(user)
@@ -193,7 +193,12 @@ it.each(['archive', 'delete'] as const)('cancels the subsequent %s flow without 
 
 beforeEach(async () => {
   fetch.mockReset().mockImplementation(async () => Response.json([]))
-  vi.stubGlobal('fetch', fetch)
+  vi.stubGlobal('fetch', (url: RequestInfo | URL, options?: RequestInit) => {
+    if (new URL(String(url)).pathname === '/resumes') {
+      return Promise.resolve(Response.json([]))
+    }
+    return fetch(url, options)
+  })
   localStorage.clear()
   await i18n.changeLanguage('pt-BR')
   window.history.replaceState(null, '', '/opportunities')

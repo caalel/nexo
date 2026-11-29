@@ -27,7 +27,27 @@ async function request(path: string, options: RequestInit, signal: AbortSignal) 
 }
 
 export async function listResumes(signal: AbortSignal): Promise<Resume[]> {
-  return (await request('', { method: 'GET' }, signal)).json()
+  const data: unknown = await (await request('', { method: 'GET' }, signal)).json()
+  if (!Array.isArray(data) || !data.every(isResume)) {
+    throw new Error('Unexpected resume library response')
+  }
+  return data
+}
+
+function isResume(value: unknown): value is Resume {
+  return value !== null && typeof value === 'object'
+    && 'id' in value && typeof value.id === 'string'
+    && 'fileName' in value && typeof value.fileName === 'string'
+    && 'fileSize' in value && typeof value.fileSize === 'number' && Number.isFinite(value.fileSize) && value.fileSize >= 0
+    && 'createdAt' in value && typeof value.createdAt === 'string' && Number.isFinite(Date.parse(value.createdAt))
+}
+
+export async function getResume(id: string, signal: AbortSignal): Promise<Resume> {
+  const data: unknown = await (await request(`/${encodeURIComponent(id)}`, { method: 'GET' }, signal)).json()
+  if (!isResume(data) || data.id !== id) {
+    throw new Error('Unexpected resume metadata response')
+  }
+  return data
 }
 
 export async function uploadResume(file: File, signal: AbortSignal): Promise<Resume> {

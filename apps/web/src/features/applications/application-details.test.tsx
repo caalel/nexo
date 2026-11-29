@@ -11,6 +11,7 @@ vi.mock('../../lib/auth-client', () => ({ authClient: { useSession } }))
 
 const fetch = vi.fn<typeof globalThis.fetch>()
 const application = {
+  resumeId: null,
   id: 'application-1', title: 'Backend engineer', company: 'Nexo Labs',
   url: 'https://example.com/jobs/1', appliedAt: '2020-03-01',
   timeZone: 'America/Los_Angeles', status: 'HIRED',

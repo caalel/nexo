@@ -141,7 +141,12 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-11-24T12:00:00Z'))
   fetch.mockReset().mockResolvedValue(Response.json([]))
-  vi.stubGlobal('fetch', fetch)
+  vi.stubGlobal('fetch', (url: RequestInfo | URL, options?: RequestInit) => {
+    if (new URL(String(url)).pathname === '/resumes') {
+      return Promise.resolve(Response.json([]))
+    }
+    return fetch(url, options)
+  })
   useSession.mockReturnValue({ data: { user: { id: 'user-id' } }, isPending: false })
   localStorage.clear()
   await i18n.changeLanguage('pt-BR')

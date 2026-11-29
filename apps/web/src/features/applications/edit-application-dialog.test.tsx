@@ -7,6 +7,7 @@ import { EditApplicationDialog } from './edit-application-dialog'
 
 const fetch = vi.fn<typeof globalThis.fetch>()
 const application: Application = {
+  resumeId: null,
   id: 'application-1', title: 'Backend engineer', company: 'Nexo Labs',
   url: 'https://example.com/jobs/1', appliedAt: '2020-03-01',
   timeZone: 'America/Los_Angeles', status: 'IN_PROGRESS',

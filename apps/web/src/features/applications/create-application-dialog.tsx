@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavigationIcon } from '../../layouts/navigation-icon'
 import { listOpportunities, type Opportunity } from '../opportunities/opportunities-api'
-import { createApplication } from './applications-api'
+import { ApplicationMutationError, createApplication } from './applications-api'
+import { ResumeSelector, type ResumeSelectorHandle } from '../resumes/resume-selector'
 import { ApplicationFields } from './application-fields'
 import { currentCalendarDate, validateApplication, type ApplicationFieldErrors } from './application-validation'
 
@@ -70,6 +71,11 @@ export function CreateApplicationDialog({ open, opportunity, allowOpportunitySel
   const [errors, setErrors] = useState<Errors>({})
   const [pending, setPending] = useState(false)
   const submitting = useRef(false)
+  const request = useRef<AbortController | null>(null)
+  const resumeBusy = useRef(false)
+  const [resumeEditing, setResumeEditing] = useState(false)
+  const [resumeId, setResumeId] = useState<string | null>(null)
+  const resumeSelector = useRef<ResumeSelectorHandle>(null)
 
   useEffect(() => {
     const modal = dialog.current
@@ -82,6 +88,7 @@ export function CreateApplicationDialog({ open, opportunity, allowOpportunitySel
     document.body.style.overflow = 'hidden'
 
     return () => {
+      request.current?.abort()
       modal.close()
       document.body.style.overflow = previousOverflow
     }
@@ -144,7 +151,7 @@ export function CreateApplicationDialog({ open, opportunity, allowOpportunitySel
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting.current) {
+    if (submitting.current || resumeBusy.current) {
       return
     }
 
@@ -164,13 +171,23 @@ export function CreateApplicationDialog({ open, opportunity, allowOpportunitySel
     submitting.current = true
     setPending(true)
 
+    const controller = new AbortController()
+    request.current = controller
     try {
-      await createApplication(input)
+      await createApplication({ ...input, ...(resumeId ? { resumeId } : {}) }, controller.signal)
+      if (controller.signal.aborted) {
+        return
+      }
+      setResumeId(null)
       setForm({ values: defaultValues(), selectedOpportunity: null })
       setOpportunitiesStatus('loading')
       onCreated(selectedOpportunity ?? undefined)
-    } catch {
+    } catch (failure) {
+      if (controller.signal.aborted) { return }
       setErrors({ form: 'createFailed' })
+      if (failure instanceof ApplicationMutationError && resumeId) {
+        await resumeSelector.current?.reload()
+      }
     } finally {
       submitting.current = false
       setPending(false)
@@ -183,7 +200,7 @@ export function CreateApplicationDialog({ open, opportunity, allowOpportunitySel
       aria-labelledby={titleId}
       aria-describedby={`${titleId}-description`}
       onCancel={(event) => {
-        if (pending) {
+        if (submitting.current || resumeBusy.current) {
           event.preventDefault()
         } else {
           close()
@@ -203,7 +220,7 @@ export function CreateApplicationDialog({ open, opportunity, allowOpportunitySel
         <button
           type="button"
           onClick={close}
-          disabled={pending}
+          disabled={pending || resumeEditing}
           aria-label={t('applications.close')}
           className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-nexo-muted transition-colors duration-150 enabled:hover:bg-nexo-surface-muted enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
         >
@@ -252,7 +269,7 @@ export function CreateApplicationDialog({ open, opportunity, allowOpportunitySel
                     <p>{t('applications.opportunitiesFailed')}</p>
                     <button
                       type="button"
-                      disabled={pending}
+                      disabled={pending || resumeEditing}
                       onClick={() => {
                         setOpportunitiesStatus('loading')
                         setOpportunitiesAttempt((current) => current + 1)
@@ -280,7 +297,7 @@ export function CreateApplicationDialog({ open, opportunity, allowOpportunitySel
             required
             value={values.timeZone}
             onChange={(event) => update('timeZone', event.target.value)}
-            disabled={pending}
+            disabled={pending || resumeEditing}
             aria-invalid={Boolean(errors.timeZone)}
             aria-describedby={errors.timeZone ? 'application-timeZone-help application-timeZone-error' : 'application-timeZone-help'}
             className={`h-11 w-full min-w-0 rounded-lg border bg-nexo-surface px-3.5 text-sm text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:bg-nexo-surface-muted disabled:text-nexo-muted ${errors.timeZone ? 'border-nexo-error' : 'border-nexo-border-control enabled:hover:border-nexo-border-hover focus-visible:border-nexo-focus'}`}
@@ -296,25 +313,39 @@ export function CreateApplicationDialog({ open, opportunity, allowOpportunitySel
           )}
         </div>
 
+        {open && <ResumeSelector
+          ref={resumeSelector}
+          value={resumeId}
+          onChange={setResumeId}
+          disabled={pending}
+          optional
+          onBusyChange={(busy) => {
+            resumeBusy.current = busy
+            setResumeEditing(busy)
+          }}
+        />}
+
         {errors.form && <p role="alert" className="text-sm text-nexo-error">{t(`applications.errors.${errors.form}`)}</p>}
 
-        <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            onClick={close}
-            disabled={pending}
-            className="min-h-11 min-w-0 cursor-pointer rounded-lg border border-nexo-border-control bg-nexo-surface px-4 py-2 text-center text-sm font-medium text-nexo-text transition-colors duration-150 enabled:hover:bg-nexo-surface-muted enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
-          >
-            {t('applications.cancel')}
-          </button>
-          <button
-            type="submit"
-            disabled={pending}
-            className="min-h-11 min-w-0 cursor-pointer rounded-lg bg-nexo-action px-5 py-2 text-center text-sm font-semibold wrap-anywhere text-nexo-on-action transition-colors duration-150 enabled:hover:bg-nexo-action-hover enabled:active:bg-nexo-action-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
-          >
-            {t(pending ? 'applications.saving' : 'applications.save')}
-          </button>
-        </div>
+        {!resumeEditing && (
+          <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={close}
+              disabled={pending || resumeEditing}
+              className="min-h-11 min-w-0 cursor-pointer rounded-lg border border-nexo-border-control bg-nexo-surface px-4 py-2 text-center text-sm font-medium text-nexo-text transition-colors duration-150 enabled:hover:bg-nexo-surface-muted enabled:hover:text-nexo-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
+            >
+              {t('applications.cancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={pending || resumeEditing}
+              className="min-h-11 min-w-0 cursor-pointer rounded-lg bg-nexo-action px-5 py-2 text-center text-sm font-semibold wrap-anywhere text-nexo-on-action transition-colors duration-150 enabled:hover:bg-nexo-action-hover enabled:active:bg-nexo-action-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus disabled:cursor-not-allowed disabled:bg-nexo-surface-muted disabled:text-nexo-muted motion-reduce:transition-none"
+            >
+              {t(pending ? 'applications.saving' : 'applications.save')}
+            </button>
+          </div>
+        )}
       </form>
     </dialog>
   )
