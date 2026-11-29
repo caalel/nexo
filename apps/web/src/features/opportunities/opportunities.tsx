@@ -1,5 +1,6 @@
-import { useEffect, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { SearchField } from '../../components/search-field'
 import { NavigationIcon } from '../../layouts/navigation-icon'
 import { CreateApplicationDialog } from '../applications/create-application-dialog'
 import { ApplicationOpportunityActions } from './application-opportunity-actions'
@@ -19,6 +20,9 @@ export function Opportunities() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
   const [tab, setTab] = useState<Tab>('open')
+  const [search, setSearch] = useState('')
+  const searchInput = useRef<HTMLInputElement>(null)
+  const searchTerm = search.trim().toLowerCase()
   const [creating, setCreating] = useState(false)
   const [archiveTarget, setArchiveTarget] = useState<Opportunity | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Opportunity | null>(null)
@@ -160,9 +164,26 @@ export function Opportunities() {
         </div>
       )}
 
+      {status === 'ready' && (
+        <div className="mb-6 flex min-w-0">
+          <SearchField
+            id="opportunities-search"
+            label={t('opportunities.search')}
+            placeholder={t('opportunities.searchPlaceholder')}
+            value={search}
+            onChange={setSearch}
+            inputRef={searchInput}
+          />
+        </div>
+      )}
+
       {tabs.map((value) => {
         const records = opportunities.filter((opportunity) =>
           value === 'open' ? opportunity.archivedAt === null : opportunity.archivedAt !== null,
+        )
+        const filteredRecords = records.filter((opportunity) => !searchTerm
+          || opportunity.title.toLowerCase().includes(searchTerm)
+          || (opportunity.company?.toLowerCase().includes(searchTerm) ?? false),
         )
 
         return (
@@ -220,8 +241,26 @@ export function Opportunities() {
                 )}
               </div>
             )}
+            {status === 'ready' && records.length > 0 && filteredRecords.length === 0 && (
+              <div className="rounded-xl border border-nexo-border bg-nexo-surface px-6 py-16 text-center">
+                <div role="status">
+                  <h2 className="font-display text-lg font-normal sm:text-xl">{t('opportunities.noResults')}</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-nexo-muted">{t('opportunities.noResultsDescription')}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch('')
+                    searchInput.current?.focus()
+                  }}
+                  className="mt-6 inline-flex min-h-11 min-w-0 cursor-pointer items-center justify-center rounded-lg border border-nexo-border-control bg-nexo-surface px-5 py-2 text-sm font-medium wrap-anywhere text-nexo-text hover:bg-nexo-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
+                >
+                  {t('opportunities.clearSearch')}
+                </button>
+              </div>
+            )}
             <div className="grid gap-3">
-              {records.map((opportunity) => (
+              {filteredRecords.map((opportunity) => (
                 <OpportunityCard
                   key={opportunity.id}
                   opportunity={opportunity}

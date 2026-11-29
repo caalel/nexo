@@ -214,6 +214,11 @@
     }
   },
   "opportunities": {
+    "search": "Search opportunities",
+    "searchPlaceholder": "Title or company",
+    "noResults": "No matching opportunities",
+    "noResultsDescription": "Try another search term in this category.",
+    "clearSearch": "Clear search",
     "registerApplication": "Register application",
     "applicationCreated": "Application created",
     "applicationCreatedDescription": "Your application was saved. What would you like to do with the opportunity “{{title}}”?",

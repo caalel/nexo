@@ -214,6 +214,11 @@
     }
   },
   "opportunities": {
+    "search": "Pesquisar oportunidades",
+    "searchPlaceholder": "Título ou empresa",
+    "noResults": "Nenhuma oportunidade encontrada",
+    "noResultsDescription": "Tente outro termo de pesquisa nesta categoria.",
+    "clearSearch": "Limpar pesquisa",
     "registerApplication": "Registrar candidatura",
     "applicationCreated": "Candidatura registrada",
     "applicationCreatedDescription": "Sua candidatura foi salva. O que deseja fazer com a oportunidade “{{title}}”?",

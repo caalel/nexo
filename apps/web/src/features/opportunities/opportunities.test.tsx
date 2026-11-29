@@ -214,6 +214,193 @@ afterEach(() => {
   window.history.replaceState(null, '', '/')
 })
 
+const searchableOpportunities = [
+  { ...opportunity, id: 'z-open', title: 'Frontend engineer', company: null },
+  { ...archived, id: 'z-archived', title: 'Frontend engineer', company: null },
+  { ...opportunity, id: 'b-open' },
+  { ...archived, id: 'b-archived', title: opportunity.title, company: opportunity.company },
+  { ...opportunity, id: 'a-open', title: 'Platform developer', company: 'Nexo Studio' },
+  { ...archived, id: 'a-archived', title: 'Platform developer', company: 'Nexo Studio' },
+]
+
+function visibleOpportunityTitles() {
+  return within(screen.getByRole('tabpanel')).queryAllByRole('article')
+    .map((card) => within(card).getByRole('heading').textContent)
+}
+
+it.each([
+  ['Backend engineer', ['Backend engineer']],
+  ['Nexo Labs', ['Backend engineer']],
+  ['end eng', ['Frontend engineer', 'Backend engineer']],
+  ['nExO', ['Backend engineer', 'Platform developer']],
+  ['  BACKEND  ', ['Backend engineer']],
+  ['  nExO La  ', ['Backend engineer']],
+  ['frontend', ['Frontend engineer']],
+  ['', ['Frontend engineer', 'Backend engineer', 'Platform developer']],
+  ['   ', ['Frontend engineer', 'Backend engineer', 'Platform developer']],
+])('searches titles and optional companies for %j in both categories without requests', async (term, expected) => {
+  fetch.mockResolvedValueOnce(Response.json(searchableOpportunities))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await screen.findByRole('article', { name: 'Backend engineer' })
+  const search = screen.getByRole('searchbox', { name: i18n.t('opportunities.search') })
+
+  for (const tab of ['open', 'archived'] as const) {
+    await user.click(screen.getByRole('tab', { name: i18n.t(`opportunities.${tab}`) }))
+    await user.clear(search)
+    await user.type(search, 'unmatched')
+
+    expect(visibleOpportunityTitles()).toEqual([])
+
+    await user.clear(search)
+    if (term) {
+      await user.type(search, term)
+    }
+
+    expect(visibleOpportunityTitles()).toEqual(expected)
+  }
+
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it.each(['pt-BR', 'en'])('preserves search across tabs and clears no results with keyboard focus in %s', async (language) => {
+  await i18n.changeLanguage(language)
+  fetch.mockResolvedValueOnce(Response.json([
+    opportunity, { ...archived, title: 'Nexo archived role' }, { ...opportunity, id: 'other', title: 'Other role', company: null },
+  ]))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await screen.findByRole('article', { name: opportunity.title })
+  const search = screen.getByRole<HTMLInputElement>('searchbox', { name: i18n.t('opportunities.search') })
+
+  await user.type(search, '  nExO  ')
+
+  expect(visibleOpportunityTitles()).toEqual([opportunity.title])
+
+  await user.click(screen.getByRole('tab', { name: i18n.t('opportunities.archived') }))
+
+  expect(search.value).toBe('  nExO  ')
+  expect(visibleOpportunityTitles()).toEqual(['Nexo archived role'])
+
+  await user.keyboard('{ArrowLeft}')
+
+  expect(search.value).toBe('  nExO  ')
+  expect(visibleOpportunityTitles()).toEqual([opportunity.title])
+
+  await user.clear(search)
+  await user.type(search, 'unmatched')
+  const panel = within(screen.getByRole('tabpanel'))
+
+  expect(panel.getByRole('status').textContent).toContain(i18n.t('opportunities.noResults'))
+  expect(panel.getByText(i18n.t('opportunities.noResultsDescription'))).toBeDefined()
+  expect(panel.queryByText(i18n.t('opportunities.emptyOpen'))).toBeNull()
+
+  const clear = panel.getByRole('button', { name: i18n.t('opportunities.clearSearch') })
+  screen.getByRole('tabpanel').focus()
+  await user.tab()
+
+  expect(document.activeElement).toBe(clear)
+
+  await user.keyboard('{Enter}')
+
+  expect(search.value).toBe('')
+  expect(document.activeElement).toBe(search)
+  expect(visibleOpportunityTitles()).toEqual([opportunity.title, 'Other role'])
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it.each(['open', 'archived'] as const)('distinguishes an empty %s category from no search matches', async (tab) => {
+  fetch.mockResolvedValueOnce(Response.json([tab === 'open' ? archived : opportunity]))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await screen.findByRole('tab', { name: i18n.t('opportunities.open') })
+  const search = await screen.findByRole<HTMLInputElement>('searchbox', { name: i18n.t('opportunities.search') })
+
+  await user.type(search, 'unmatched')
+  await user.click(screen.getByRole('tab', { name: i18n.t(`opportunities.${tab}`) }))
+  const panel = within(screen.getByRole('tabpanel'))
+
+  expect(panel.getByRole('heading', { name: i18n.t(tab === 'open' ? 'opportunities.emptyOpen' : 'opportunities.emptyArchived') })).toBeDefined()
+  expect(panel.queryByRole('button', { name: i18n.t('opportunities.clearSearch') })).toBeNull()
+  expect(panel.queryByText(i18n.t('opportunities.noResults'))).toBeNull()
+  expect(search.value).toBe('unmatched')
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it.each(['create', 'edit', 'delete', 'archive', 'reopen'] as const)('reapplies the preserved search to refreshed records after %s', async (action) => {
+  const other = { ...opportunity, id: 'other', title: 'Other role', company: null }
+  const otherArchived = { ...archived, id: 'other-archived', title: 'Other saved position' }
+  const initial = [opportunity, archived, other, otherArchived]
+  const target = action === 'reopen' ? archived : opportunity
+  const searchTerm = action === 'reopen' ? 'Archived role' : 'backend'
+  const changed = action === 'create'
+    ? { ...opportunity, id: 'created', title: 'Backend intern' }
+    : action === 'edit'
+      ? { ...opportunity, title: 'Platform role', company: null }
+      : { ...target, archivedAt: action === 'archive' ? archived.archivedAt : null }
+  const refreshed = action === 'create'
+    ? [changed, ...initial]
+    : initial.flatMap((record) => record.id !== target.id ? [record] : action === 'delete' ? [] : [changed])
+  fetch.mockResolvedValueOnce(Response.json(initial))
+    .mockResolvedValueOnce(action === 'delete' ? new Response(null, { status: 204 }) : Response.json(changed))
+    .mockResolvedValueOnce(Response.json(refreshed))
+  const user = userEvent.setup()
+  render(<App />, { wrapper: BrowserRouter })
+  await screen.findByRole('article', { name: opportunity.title })
+  if (action === 'reopen') {
+    await user.click(screen.getByRole('tab', { name: i18n.t('opportunities.archived') }))
+  }
+  await user.type(screen.getByRole('searchbox', { name: i18n.t('opportunities.search') }), searchTerm)
+
+  if (action === 'create') {
+    await user.click(screen.getByRole('button', { name: i18n.t('opportunities.new') }))
+  } else {
+    const key = action === 'edit' ? 'editAction' : action === 'delete' ? 'deleteAction' : action === 'archive' ? 'archiveAction' : 'reopenAction'
+    await user.click(screen.getByRole('button', { name: i18n.t(`opportunities.${key}`, { title: target.title }) }))
+  }
+  if (action !== 'reopen') {
+    const dialog = within(screen.getByRole('dialog'))
+    if (action === 'create' || action === 'edit') {
+      fireEvent.change(dialog.getByLabelText(i18n.t('opportunities.title')), { target: { value: changed.title } })
+      fireEvent.change(dialog.getByLabelText(i18n.t('opportunities.company')), { target: { value: changed.company ?? '' } })
+    }
+    const label = action === 'create' ? 'save' : action === 'edit' ? 'saveChanges' : action
+    await user.click(dialog.getByRole('button', { name: i18n.t(`opportunities.${label}`) }))
+  }
+
+  const search = await screen.findByRole<HTMLInputElement>('searchbox', { name: i18n.t('opportunities.search') })
+
+  expect(search.value).toBe(searchTerm)
+  expect(visibleOpportunityTitles()).toEqual(action === 'create' ? ['Backend intern', opportunity.title] : [])
+  if (action !== 'create') {
+    expect(within(screen.getByRole('tabpanel')).getByRole('status').textContent).toContain(i18n.t('opportunities.noResults'))
+  }
+  expect(fetch.mock.calls.map(([, options]) => options.method)).toEqual([
+    'GET', action === 'create' ? 'POST' : action === 'delete' ? 'DELETE' : 'PATCH', 'GET',
+  ])
+
+  if (action === 'archive' || action === 'reopen') {
+    await user.click(screen.getByRole('tab', { name: i18n.t(action === 'archive' ? 'opportunities.archived' : 'opportunities.open') }))
+
+    expect(visibleOpportunityTitles()).toEqual([target.title])
+    expect(fetch).toHaveBeenCalledTimes(3)
+  }
+})
+
+it('keeps the search and matching opportunity when registering an application', async () => {
+  const user = await startApplication()
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.cancel') }))
+  await user.type(screen.getByRole('searchbox', { name: i18n.t('opportunities.search') }), 'backend')
+  await user.click(screen.getByRole('button', { name: i18n.t('opportunities.registerApplication') }))
+
+  await saveApplication(user)
+  await user.click(screen.getByRole('button', { name: i18n.t('opportunities.keep') }))
+
+  expect(screen.getByRole<HTMLInputElement>('searchbox', { name: i18n.t('opportunities.search') }).value).toBe('backend')
+  expect(visibleOpportunityTitles()).toEqual([opportunity.title])
+  expect(fetch.mock.calls.map(([, options]) => options.method)).toEqual(['GET', 'POST'])
+})
+
 it('loads the API with cookies, separates tabs without new requests and formats real dates by language', async () => {
   let complete!: (response: Response) => void
   fetch.mockReturnValueOnce(new Promise<Response>((resolve) => { complete = resolve }))

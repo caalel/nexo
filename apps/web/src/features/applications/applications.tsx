@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { SearchField } from '../../components/search-field'
 import { listApplications, type Application, type ApplicationStatus } from './applications-api'
 import { ApplicationStatusBadge } from './application-status-badge'
 import { statusPresentation } from './application-status'
@@ -154,31 +155,14 @@ export function Applications() {
 
       {status === 'ready' && applications.length > 0 && (
         <div className="mb-6 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
-          <div className="grid min-w-0 flex-1 gap-2">
-            <label htmlFor="applications-search" className="text-sm font-medium">{t('applications.search')}</label>
-            <div className="relative min-w-0">
-              <svg
-                className="pointer-events-none absolute top-3.5 left-3.5 size-4 fill-none stroke-current text-nexo-muted"
-                viewBox="0 0 24 24"
-                strokeWidth="1.65"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="10.5" cy="10.5" r="6.5" />
-                <path d="m16 16 4 4" />
-              </svg>
-              <input
-                ref={searchInput}
-                id="applications-search"
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder={t('applications.searchPlaceholder')}
-                className="h-11 w-full min-w-0 rounded-lg border border-nexo-border-control bg-nexo-surface pr-3.5 pl-10 text-sm text-nexo-text placeholder:text-nexo-muted hover:border-nexo-border-hover focus-visible:border-nexo-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexo-focus"
-              />
-            </div>
-          </div>
+          <SearchField
+            id="applications-search"
+            label={t('applications.search')}
+            placeholder={t('applications.searchPlaceholder')}
+            value={search}
+            onChange={setSearch}
+            inputRef={searchInput}
+          />
           <div className="grid w-full min-w-0 gap-2 sm:w-auto sm:shrink-0">
             <label htmlFor="applications-status-filter" className="text-sm font-medium">{t('applications.filterStatus')}</label>
             <select
