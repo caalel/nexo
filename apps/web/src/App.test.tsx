@@ -111,7 +111,7 @@ it('recovers a session at dashboard initialization without redirecting before it
   useSession.mockReturnValue({ data: { user: { id: 'user-id' } }, isPending: false })
   rerender(<App />)
 
-  expect(screen.queryByRole('status')).toBeNull()
+  expect(screen.getByRole('heading', { name: i18n.t('dashboard.overview') })).toBeDefined()
   expect(screen.queryByRole('form')).toBeNull()
   expect(screen.getByRole('main')).toBeDefined()
   expect(window.location.pathname).toBe('/dashboard')

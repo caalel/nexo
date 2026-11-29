@@ -69,6 +69,12 @@
     "title": "404 — Page not found"
   },
   "dashboard": {
+    "unavailable": "Unavailable",
+    "retry": "Try again",
+    "errors": {
+      "opportunitiesFailed": "Could not load opportunities.",
+      "applicationsFailed": "Could not load applications."
+    },
     "overview": "Overview",
     "openOpportunities": "Open opportunities",
     "activeApplications": "Active applications",

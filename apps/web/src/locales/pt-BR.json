@@ -69,6 +69,12 @@
     "title": "404 — Página não encontrada"
   },
   "dashboard": {
+    "unavailable": "Indisponível",
+    "retry": "Tentar novamente",
+    "errors": {
+      "opportunitiesFailed": "Não foi possível carregar as oportunidades.",
+      "applicationsFailed": "Não foi possível carregar as candidaturas."
+    },
     "overview": "Visão geral",
     "openOpportunities": "Oportunidades abertas",
     "activeApplications": "Candidaturas ativas",
