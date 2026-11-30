@@ -53,14 +53,14 @@ describe('Opportunities (PostgreSQL)', () => {
   });
 
   it.each(['get', 'post'] as const)('requires authentication for %s /opportunities', async (method) => {
-    await request(app.getHttpServer())[method]('/opportunities')
+    await request(app.getHttpServer())[method]('/opportunities').set('Origin', 'http://localhost:5173')
       .send({ title: 'Backend developer' })
       .expect(401);
   });
 
   it('creates an opportunity with only a title, server defaults and the session owner', async () => {
     const { body } = await request(app.getHttpServer())
-      .post('/opportunities')
+      .post('/opportunities').set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ title: 'Backend developer' })
       .expect(201);
@@ -85,7 +85,7 @@ describe('Opportunities (PostgreSQL)', () => {
     const url = prefix + 'a'.repeat(2048 - prefix.length);
 
     const { body } = await request(app.getHttpServer())
-      .post('/opportunities')
+      .post('/opportunities').set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ title: `  ${title}  `, company: `  ${company}  `, url: `  ${url}  ` })
       .expect(201);
@@ -103,7 +103,7 @@ describe('Opportunities (PostgreSQL)', () => {
   it('stores absent, null and blank optional fields as null', async () => {
     for (const value of [undefined, null, '', ' \t ']) {
       const { body } = await request(app.getHttpServer())
-        .post('/opportunities')
+        .post('/opportunities').set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ title: '  Developer  ', url: value, company: value })
         .expect(201);
@@ -115,13 +115,13 @@ describe('Opportunities (PostgreSQL)', () => {
   it('accepts duplicate titles and URLs with distinct generated IDs', async () => {
     const input = { title: 'Repeated role', url: 'http://example.com/jobs/123' };
     const first = await request(app.getHttpServer())
-      .post('/opportunities')
+      .post('/opportunities').set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send(input)
       .expect(201);
 
     const second = await request(app.getHttpServer())
-      .post('/opportunities')
+      .post('/opportunities').set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send(input)
       .expect(201);
@@ -138,7 +138,7 @@ describe('Opportunities (PostgreSQL)', () => {
 
     for (const input of invalidInputs) {
       const { body } = await request(app.getHttpServer())
-        .post('/opportunities')
+        .post('/opportunities').set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send(input)
         .expect(400);
@@ -159,7 +159,7 @@ describe('Opportunities (PostgreSQL)', () => {
       `https://example.com/${'a'.repeat(2048)}`,
     ]) {
       await request(app.getHttpServer())
-        .post('/opportunities')
+        .post('/opportunities').set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ title: 'Developer', url })
         .expect(400);
@@ -169,7 +169,7 @@ describe('Opportunities (PostgreSQL)', () => {
   it('rejects unknown fields, including ownership and server-managed fields', async () => {
     for (const field of ['extra', 'userId', 'id', 'archivedAt', 'archiveReason', 'createdAt', 'updatedAt']) {
       await request(app.getHttpServer())
-        .post('/opportunities')
+        .post('/opportunities').set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ title: 'Developer', [field]: 'client-provided' })
         .expect(400);
@@ -178,7 +178,7 @@ describe('Opportunities (PostgreSQL)', () => {
 
   it('rejects a body that is not an object', async () => {
     await request(app.getHttpServer())
-      .post('/opportunities')
+      .post('/opportunities').set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send([])
       .expect(400);
@@ -240,7 +240,7 @@ describe('Opportunities (PostgreSQL)', () => {
 
   it('requires authentication to archive an opportunity', async () => {
     await request(app.getHttpServer())
-      .patch(`/opportunities/${randomUUID()}/archive`)
+      .patch(`/opportunities/${randomUUID()}/archive`).set('Origin', 'http://localhost:5173')
       .send({})
       .expect(401);
   });
@@ -248,14 +248,14 @@ describe('Opportunities (PostgreSQL)', () => {
   it('archives an opportunity with a 500-character reason after trimming and returns its public fields', async () => {
     const archiveReason = 'a'.repeat(500);
     const created = await request(app.getHttpServer())
-      .post('/opportunities')
+      .post('/opportunities').set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ title: 'Archive this role', company: 'Example', url: 'https://example.com/job' })
       .expect(201);
     const startedAt = Date.now();
 
     const { body } = await request(app.getHttpServer())
-      .patch(`/opportunities/${created.body.id}/archive`)
+      .patch(`/opportunities/${created.body.id}/archive`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ archiveReason: `  ${archiveReason}  ` })
       .expect(200);
@@ -283,13 +283,13 @@ describe('Opportunities (PostgreSQL)', () => {
   it('archives with absent, null and blank reasons normalized to null', async () => {
     for (const archiveReason of [undefined, null, '', ' \t ']) {
       const created = await request(app.getHttpServer())
-        .post('/opportunities')
+        .post('/opportunities').set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ title: 'No archive reason' })
         .expect(201);
 
       const { body } = await request(app.getHttpServer())
-        .patch(`/opportunities/${created.body.id}/archive`)
+        .patch(`/opportunities/${created.body.id}/archive`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ archiveReason })
         .expect(200);
@@ -301,14 +301,14 @@ describe('Opportunities (PostgreSQL)', () => {
   it('returns 404 for missing or another user opportunities without changing them', async () => {
     const otherOwner = await register();
     const created = await request(app.getHttpServer())
-      .post('/opportunities')
+      .post('/opportunities').set('Origin', 'http://localhost:5173')
       .set('Cookie', otherOwner.cookie)
       .send({ title: 'Private opportunity' })
       .expect(201);
 
     for (const id of [randomUUID(), created.body.id]) {
       await request(app.getHttpServer())
-        .patch(`/opportunities/${id}/archive`)
+        .patch(`/opportunities/${id}/archive`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ archiveReason: 'Not the owner' })
         .expect(404);
@@ -319,12 +319,12 @@ describe('Opportunities (PostgreSQL)', () => {
     expect(stored.archiveReason).toBeNull();
 
     await request(app.getHttpServer())
-      .patch(`/opportunities/${created.body.id}/archive`)
+      .patch(`/opportunities/${created.body.id}/archive`).set('Origin', 'http://localhost:5173')
       .set('Cookie', otherOwner.cookie)
       .send({})
       .expect(200);
     await request(app.getHttpServer())
-      .patch(`/opportunities/${created.body.id}/archive`)
+      .patch(`/opportunities/${created.body.id}/archive`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({})
       .expect(404);
@@ -332,7 +332,7 @@ describe('Opportunities (PostgreSQL)', () => {
 
   it('rejects invalid reasons and unknown archive fields without updating the opportunity', async () => {
     const created = await request(app.getHttpServer())
-      .post('/opportunities')
+      .post('/opportunities').set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ title: 'Validate archive input' })
       .expect(201);
@@ -347,7 +347,7 @@ describe('Opportunities (PostgreSQL)', () => {
 
     for (const input of invalidInputs) {
       const { body } = await request(app.getHttpServer())
-        .patch(`/opportunities/${created.body.id}/archive`)
+        .patch(`/opportunities/${created.body.id}/archive`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send(input)
         .expect(400);
@@ -362,21 +362,21 @@ describe('Opportunities (PostgreSQL)', () => {
 
   it('allows only one archive even for concurrent requests and preserves the original archive on conflict', async () => {
     const created = await request(app.getHttpServer())
-      .post('/opportunities')
+      .post('/opportunities').set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ title: 'Archive only once' })
       .expect(201);
     const path = `/opportunities/${created.body.id}/archive`;
 
     const responses = await Promise.all(['First reason', 'Second reason'].map((archiveReason) =>
-      request(app.getHttpServer()).patch(path).set('Cookie', owner.cookie).send({ archiveReason }),
+      request(app.getHttpServer()).patch(path).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ archiveReason }),
     ));
 
     expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
     const archived = responses.find((response) => response.status === 200)!.body;
 
     const conflict = await request(app.getHttpServer())
-      .patch(path)
+      .patch(path).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ archiveReason: 'Replacement reason' })
       .expect(409);
@@ -389,7 +389,7 @@ describe('Opportunities (PostgreSQL)', () => {
   });
   it('requires authentication to reopen an opportunity', async () => {
     await request(app.getHttpServer())
-      .patch(`/opportunities/${randomUUID()}/reopen`)
+      .patch(`/opportunities/${randomUUID()}/reopen`).set('Origin', 'http://localhost:5173')
       .expect(401);
   });
 
@@ -407,7 +407,7 @@ describe('Opportunities (PostgreSQL)', () => {
     });
 
     const { body } = await request(app.getHttpServer())
-      .patch(`/opportunities/${opportunity.id}/reopen`)
+      .patch(`/opportunities/${opportunity.id}/reopen`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .expect(200);
 
@@ -448,7 +448,7 @@ describe('Opportunities (PostgreSQL)', () => {
 
     for (const id of [randomUUID(), opportunity.id]) {
       const { body } = await request(app.getHttpServer())
-        .patch(`/opportunities/${id}/reopen`)
+        .patch(`/opportunities/${id}/reopen`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .expect(404);
 
@@ -471,7 +471,7 @@ describe('Opportunities (PostgreSQL)', () => {
     const path = `/opportunities/${opportunity.id}/reopen`;
 
     const responses = await Promise.all([0, 1].map(() =>
-      request(app.getHttpServer()).patch(path).set('Cookie', owner.cookie),
+      request(app.getHttpServer()).patch(path).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie),
     ));
 
     expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
@@ -479,7 +479,7 @@ describe('Opportunities (PostgreSQL)', () => {
     expect(reopened).toMatchObject({ archivedAt: null, archiveReason: null });
 
     const conflict = await request(app.getHttpServer())
-      .patch(path)
+      .patch(path).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .expect(409);
 
@@ -492,7 +492,7 @@ describe('Opportunities (PostgreSQL)', () => {
 
   it('requires authentication to delete an opportunity', async () => {
     await request(app.getHttpServer())
-      .delete(`/opportunities/${randomUUID()}`)
+      .delete(`/opportunities/${randomUUID()}`).set('Origin', 'http://localhost:5173')
       .expect(401);
   });
 
@@ -509,7 +509,7 @@ describe('Opportunities (PostgreSQL)', () => {
     const path = `/opportunities/${opportunity.id}`;
 
     const response = await request(app.getHttpServer())
-      .delete(path)
+      .delete(path).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .expect(204);
 
@@ -517,7 +517,7 @@ describe('Opportunities (PostgreSQL)', () => {
     expect(await prisma.opportunity.findUnique({ where: { id: opportunity.id } })).toBeNull();
 
     await request(app.getHttpServer())
-      .delete(path)
+      .delete(path).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .expect(404);
   });
@@ -530,7 +530,7 @@ describe('Opportunities (PostgreSQL)', () => {
 
     for (const id of [randomUUID(), opportunity.id]) {
       await request(app.getHttpServer())
-        .delete(`/opportunities/${id}`)
+        .delete(`/opportunities/${id}`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .expect(404);
     }
@@ -545,7 +545,7 @@ describe('Opportunities (PostgreSQL)', () => {
     const path = `/opportunities/${opportunity.id}`;
 
     const responses = await Promise.all([0, 1].map(() =>
-      request(app.getHttpServer()).delete(path).set('Cookie', owner.cookie),
+      request(app.getHttpServer()).delete(path).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie),
     ));
 
     expect(responses.map((response) => response.status).sort()).toEqual([204, 404]);
@@ -555,7 +555,7 @@ describe('Opportunities (PostgreSQL)', () => {
 
   it('requires authentication to edit an opportunity', async () => {
     await request(app.getHttpServer())
-      .patch(`/opportunities/${randomUUID()}`)
+      .patch(`/opportunities/${randomUUID()}`).set('Origin', 'http://localhost:5173')
       .send({ title: 'Updated role' })
       .expect(401);
   });
@@ -569,7 +569,7 @@ describe('Opportunities (PostgreSQL)', () => {
     });
 
     const { body } = await request(app.getHttpServer())
-      .patch(`/opportunities/${opportunity.id}`)
+      .patch(`/opportunities/${opportunity.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ title: '  Updated role  ' })
       .expect(200);
@@ -587,7 +587,7 @@ describe('Opportunities (PostgreSQL)', () => {
     expect((await prisma.opportunity.findUniqueOrThrow({ where: { id: opportunity.id } })).userId).toBe(owner.id);
 
     const unchanged = await request(app.getHttpServer())
-      .patch(`/opportunities/${opportunity.id}`)
+      .patch(`/opportunities/${opportunity.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({})
       .expect(200);
@@ -608,7 +608,7 @@ describe('Opportunities (PostgreSQL)', () => {
     const url = prefix + 'a'.repeat(2048 - prefix.length);
 
     const { body } = await request(app.getHttpServer())
-      .patch(`/opportunities/${opportunity.id}`)
+      .patch(`/opportunities/${opportunity.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ title: `  ${'t'.repeat(200)}  `, company: `  ${'c'.repeat(200)}  `, url: `  ${url}  ` })
       .expect(200);
@@ -633,7 +633,7 @@ describe('Opportunities (PostgreSQL)', () => {
     });
 
     const { body } = await request(app.getHttpServer())
-      .patch(`/opportunities/${opportunity.id}`)
+      .patch(`/opportunities/${opportunity.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ title: 'Unauthorized change', company: null, url: null })
       .expect(409);
@@ -651,7 +651,7 @@ describe('Opportunities (PostgreSQL)', () => {
     });
 
     const first = await request(app.getHttpServer())
-      .patch(`/opportunities/${opportunity.id}`)
+      .patch(`/opportunities/${opportunity.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ company: ' \t ', url: null })
       .expect(200);
@@ -659,7 +659,7 @@ describe('Opportunities (PostgreSQL)', () => {
     expect(first.body).toMatchObject({ title: opportunity.title, company: null, url: null });
 
     const second = await request(app.getHttpServer())
-      .patch(`/opportunities/${opportunity.id}`)
+      .patch(`/opportunities/${opportunity.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ company: null, url: ' \t ' })
       .expect(200);
@@ -683,7 +683,7 @@ describe('Opportunities (PostgreSQL)', () => {
 
     for (const input of invalidInputs) {
       const { body } = await request(app.getHttpServer())
-        .patch(`/opportunities/${opportunity.id}`)
+        .patch(`/opportunities/${opportunity.id}`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send(input)
         .expect(400);
@@ -705,7 +705,7 @@ describe('Opportunities (PostgreSQL)', () => {
 
     for (const id of [randomUUID(), opportunity.id, archivedOpportunity.id]) {
       await request(app.getHttpServer())
-        .patch(`/opportunities/${id}`)
+        .patch(`/opportunities/${id}`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ title: 'Unauthorized edit' })
         .expect(404);
@@ -722,8 +722,8 @@ describe('Opportunities (PostgreSQL)', () => {
     const path = `/opportunities/${opportunity.id}`;
 
     const [edited, archived] = await Promise.all([
-      request(app.getHttpServer()).patch(path).set('Cookie', owner.cookie).send({ title: 'Edited role' }),
-      request(app.getHttpServer()).patch(`${path}/archive`).set('Cookie', owner.cookie).send({ archiveReason: 'Filled' }),
+      request(app.getHttpServer()).patch(path).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ title: 'Edited role' }),
+      request(app.getHttpServer()).patch(`${path}/archive`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ archiveReason: 'Filled' }),
     ]);
 
     expect(archived.status).toBe(200);
@@ -734,7 +734,7 @@ describe('Opportunities (PostgreSQL)', () => {
     expect(stored.archiveReason).toBe('Filled');
 
     await request(app.getHttpServer())
-      .patch(path)
+      .patch(path).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ title: 'Late edit' })
       .expect(409);

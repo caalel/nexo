@@ -48,11 +48,11 @@ describe('Application resume association (PostgreSQL)', () => {
   });
 
   function create(input: object = base, cookie = owner.cookie) {
-    return request(app.getHttpServer()).post('/applications').set('Cookie', cookie).send(input);
+    return request(app.getHttpServer()).post('/applications').set('Origin', 'http://localhost:5173').set('Cookie', cookie).send(input);
   }
 
   function associate(id: string, resumeId: string | null) {
-    return request(app.getHttpServer()).patch(`/applications/${id}/resume`).set('Cookie', owner.cookie).send({ resumeId });
+    return request(app.getHttpServer()).patch(`/applications/${id}/resume`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ resumeId });
   }
 
   async function resume(userId = owner.id) {
@@ -191,15 +191,15 @@ describe('Application resume association (PostgreSQL)', () => {
   });
 
   it('requires authentication for association and creation', async () => {
-    await request(app.getHttpServer()).patch('/applications/missing/resume').send({ resumeId: null }).expect(401);
-    await request(app.getHttpServer()).post('/applications').send({ ...base, resumeId: null }).expect(401);
+    await request(app.getHttpServer()).patch('/applications/missing/resume').set('Origin', 'http://localhost:5173').send({ resumeId: null }).expect(401);
+    await request(app.getHttpServer()).post('/applications').set('Origin', 'http://localhost:5173').send({ ...base, resumeId: null }).expect(401);
   });
 
   it('rejects URL-encoded association bodies even when they contain a valid resume ID', async () => {
     const cv = await resume();
     const { body } = await create().expect(201);
 
-    await request(app.getHttpServer()).patch(`/applications/${body.id}/resume`).set('Cookie', owner.cookie)
+    await request(app.getHttpServer()).patch(`/applications/${body.id}/resume`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie)
       .type('form').send({ resumeId: cv.id }).expect(400);
 
     expect((await prisma.application.findUniqueOrThrow({ where: { id: body.id } })).resumeId).toBeNull();
@@ -210,20 +210,20 @@ describe('Application resume association (PostgreSQL)', () => {
     const path = `/applications/${body.id}`;
     for (const input of [{}, [], { resumeId: '', extra: true }, { resumeId: null, extra: true },
       ...['', ' \t ', 12, true, [], {}].map((resumeId) => ({ resumeId }))]) {
-      await request(app.getHttpServer()).patch(`${path}/resume`).set('Cookie', owner.cookie).send(input).expect(400);
+      await request(app.getHttpServer()).patch(`${path}/resume`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send(input).expect(400);
     }
-    await request(app.getHttpServer()).patch(`${path}/resume`).set('Cookie', owner.cookie).expect(400);
-    await request(app.getHttpServer()).patch(`${path}/resume`).set('Cookie', owner.cookie)
+    await request(app.getHttpServer()).patch(`${path}/resume`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).expect(400);
+    await request(app.getHttpServer()).patch(`${path}/resume`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie)
       .set('Content-Type', 'application/json').send('{broken').expect(400);
     for (const primitive of [null, true, 12, 'text']) {
-      await request(app.getHttpServer()).patch(`${path}/resume`).set('Cookie', owner.cookie)
+      await request(app.getHttpServer()).patch(`${path}/resume`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie)
         .set('Content-Type', 'application/json').send(JSON.stringify(primitive)).expect(400);
     }
     for (const resumeId of ['', ' ', 12, true, [], {}]) {
       await create({ ...base, resumeId }).expect(400);
     }
     for (const resumeId of [null, 'resume-id']) {
-      await request(app.getHttpServer()).patch(path).set('Cookie', owner.cookie).send({ resumeId }).expect(400);
+      await request(app.getHttpServer()).patch(path).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ resumeId }).expect(400);
     }
   });
 
@@ -232,7 +232,7 @@ describe('Application resume association (PostgreSQL)', () => {
     const applications = await Promise.all([create({ ...base, resumeId: cv.id }).expect(201), create({ ...base, resumeId: cv.id }).expect(201)]);
     const before = await prisma.application.findMany({ where: { id: { in: applications.map(({ body }) => body.id) } } });
 
-    await request(app.getHttpServer()).delete(`/resumes/${cv.id}`).set('Cookie', owner.cookie).expect(204);
+    await request(app.getHttpServer()).delete(`/resumes/${cv.id}`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).expect(204);
 
     for (const record of before) {
       expect(await prisma.application.findUniqueOrThrow({ where: { id: record.id } })).toEqual({ ...record, resumeId: null });
@@ -243,7 +243,7 @@ describe('Application resume association (PostgreSQL)', () => {
     const cv = await resume();
     const { body } = await create({ ...base, resumeId: cv.id }).expect(201);
 
-    await request(app.getHttpServer()).delete(`/applications/${body.id}`).set('Cookie', owner.cookie).expect(204);
+    await request(app.getHttpServer()).delete(`/applications/${body.id}`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).expect(204);
 
     expect(await prisma.resume.findUniqueOrThrow({ where: { id: cv.id } })).toEqual(cv);
   });
@@ -254,9 +254,9 @@ describe('Application resume association (PostgreSQL)', () => {
     const path = `/applications/${body.id}`;
     const responses = [
       await request(app.getHttpServer()).get(path).set('Cookie', owner.cookie).expect(200),
-      await request(app.getHttpServer()).patch(path).set('Cookie', owner.cookie).send({ title: 'Updated' }).expect(200),
-      await request(app.getHttpServer()).patch(`${path}/status`).set('Cookie', owner.cookie).send({ status: 'IN_PROGRESS' }).expect(200),
-      await request(app.getHttpServer()).post(`${path}/status/undo`).set('Cookie', owner.cookie).expect(200),
+      await request(app.getHttpServer()).patch(path).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ title: 'Updated' }).expect(200),
+      await request(app.getHttpServer()).patch(`${path}/status`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ status: 'IN_PROGRESS' }).expect(200),
+      await request(app.getHttpServer()).post(`${path}/status/undo`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).expect(200),
     ];
     const list = await request(app.getHttpServer()).get('/applications').set('Cookie', owner.cookie).expect(200);
     const bodies = [...responses.map((response) => response.body), list.body.find((item: { id: string }) => item.id === body.id)];
@@ -300,7 +300,7 @@ describe('Application resume association (PostgreSQL)', () => {
     try {
       const associated = await whileRowLocked('application', body.id, () => associate(body.id, cv.id), async (tx) => {
         const [{ pid }] = await tx.$queryRaw<Array<{ pid: number }>>`SELECT pg_backend_pid() AS pid`;
-        deletionHttp = request(app.getHttpServer()).delete(`/resumes/${cv.id}`).set('Cookie', owner.cookie).timeout({ deadline: 6000 });
+        deletionHttp = request(app.getHttpServer()).delete(`/resumes/${cv.id}`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).timeout({ deadline: 6000 });
         deletion = deletionHttp.then((response) => response);
         void deletion.catch(() => {});
 

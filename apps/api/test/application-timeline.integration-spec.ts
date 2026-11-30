@@ -74,13 +74,13 @@ describe('Application timeline (PostgreSQL)', () => {
   it('interleaves notes and status changes with their exact public fields and UTC timestamps', async () => {
     const application = await createApplication();
     const url = `/applications/${application.id}`;
-    const first = await request(app.getHttpServer()).post(`${url}/notes`)
+    const first = await request(app.getHttpServer()).post(`${url}/notes`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ content: 'First interview' }).expect(201);
-    await request(app.getHttpServer()).patch(`${url}/status`)
+    await request(app.getHttpServer()).patch(`${url}/status`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ status: 'IN_PROGRESS' }).expect(200);
-    const second = await request(app.getHttpServer()).post(`${url}/notes`)
+    const second = await request(app.getHttpServer()).post(`${url}/notes`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ content: 'Follow up' }).expect(201);
-    await request(app.getHttpServer()).patch(`${url}/status`)
+    await request(app.getHttpServer()).patch(`${url}/status`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ status: 'OFFER_RECEIVED' }).expect(200);
     const history = await prisma.applicationStatusHistory.findMany({
       where: { applicationId: application.id }, orderBy: { sequence: 'asc' },
@@ -104,7 +104,7 @@ describe('Application timeline (PostgreSQL)', () => {
   });
 
   it('orders by shared sequence regardless of insertion order with equal and increasing timestamps', async () => {
-    const { body: application } = await request(app.getHttpServer()).post('/applications')
+    const { body: application } = await request(app.getHttpServer()).post('/applications').set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ title: 'Role', appliedAt, timeZone }).expect(201);
     const later = new Date('2020-03-03T12:00:00.000Z');
     const earlier = new Date('2020-03-02T12:00:00.000Z');
@@ -140,16 +140,16 @@ describe('Application timeline (PostgreSQL)', () => {
   });
 
   it('updates note content without changing event identity, sequence, timestamps or application event controls', async () => {
-    const { body: application } = await request(app.getHttpServer()).post('/applications')
+    const { body: application } = await request(app.getHttpServer()).post('/applications').set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ title: 'Role', appliedAt, timeZone }).expect(201);
     const url = `/applications/${application.id}`;
-    const { body: note } = await request(app.getHttpServer()).post(`${url}/notes`)
+    const { body: note } = await request(app.getHttpServer()).post(`${url}/notes`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ content: 'Original' }).expect(201);
     const { body: before } = await request(app.getHttpServer()).get(`${url}/timeline`)
       .set('Cookie', owner.cookie).expect(200);
     const beforeEdit = await prisma.application.findUniqueOrThrow({ where: { id: application.id } });
 
-    await request(app.getHttpServer()).patch(`${url}/notes/${note.id}`)
+    await request(app.getHttpServer()).patch(`${url}/notes/${note.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ content: 'Revised' }).expect(200);
     const { body: after } = await request(app.getHttpServer()).get(`${url}/timeline`)
       .set('Cookie', owner.cookie).expect(200);
@@ -172,13 +172,13 @@ describe('Application timeline (PostgreSQL)', () => {
   it('omits deleted notes and undone changes while preserving sequence gaps', async () => {
     const application = await createApplication();
     const url = `/applications/${application.id}`;
-    const first = await request(app.getHttpServer()).post(`${url}/notes`)
+    const first = await request(app.getHttpServer()).post(`${url}/notes`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ content: 'Deleted' }).expect(201);
-    await request(app.getHttpServer()).patch(`${url}/status`)
+    await request(app.getHttpServer()).patch(`${url}/status`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ status: 'IN_PROGRESS' }).expect(200);
-    const remaining = await request(app.getHttpServer()).post(`${url}/notes`)
+    const remaining = await request(app.getHttpServer()).post(`${url}/notes`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ content: 'Remaining' }).expect(201);
-    await request(app.getHttpServer()).delete(`${url}/notes/${first.body.id}`)
+    await request(app.getHttpServer()).delete(`${url}/notes/${first.body.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).expect(204);
 
     const afterDelete = await request(app.getHttpServer()).get(`${url}/timeline`)
@@ -189,7 +189,7 @@ describe('Application timeline (PostgreSQL)', () => {
       { type: 'NOTE_CREATED', id: remaining.body.id, sequence: 3, createdAt: remaining.body.createdAt, content: 'Remaining' },
     ]);
 
-    await request(app.getHttpServer()).post(`${url}/status/undo`).set('Cookie', owner.cookie).expect(200);
+    await request(app.getHttpServer()).post(`${url}/status/undo`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).expect(200);
     const afterUndo = await request(app.getHttpServer()).get(`${url}/timeline`)
       .set('Cookie', owner.cookie).expect(200);
     expect(afterUndo.body.events).toEqual([
@@ -197,7 +197,7 @@ describe('Application timeline (PostgreSQL)', () => {
       { type: 'NOTE_CREATED', id: remaining.body.id, sequence: 3, createdAt: remaining.body.createdAt, content: 'Remaining' },
     ]);
 
-    await request(app.getHttpServer()).patch(`${url}/status`)
+    await request(app.getHttpServer()).patch(`${url}/status`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ status: 'REJECTED' }).expect(200);
     const afterNewEvent = await request(app.getHttpServer()).get(`${url}/timeline`)
       .set('Cookie', owner.cookie).expect(200);
@@ -206,8 +206,8 @@ describe('Application timeline (PostgreSQL)', () => {
       { type: 'STATUS_CHANGED', sequence: 4, createdAt: expect.any(String), fromStatus: 'AWAITING_RESPONSE', toStatus: 'REJECTED' },
     ]);
 
-    await request(app.getHttpServer()).post(`${url}/status/undo`).set('Cookie', owner.cookie).expect(200);
-    await request(app.getHttpServer()).delete(`${url}/notes/${remaining.body.id}`)
+    await request(app.getHttpServer()).post(`${url}/status/undo`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).expect(200);
+    await request(app.getHttpServer()).delete(`${url}/notes/${remaining.body.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).expect(204);
     const afterRemovingAll = await request(app.getHttpServer()).get(`${url}/timeline`)
       .set('Cookie', owner.cookie).expect(200);
@@ -224,12 +224,12 @@ describe('Application timeline (PostgreSQL)', () => {
   });
 
   it('preserves real event timestamps in UTC for a Tokyo application and keeps appliedAt date-only', async () => {
-    const { body: application } = await request(app.getHttpServer()).post('/applications')
+    const { body: application } = await request(app.getHttpServer()).post('/applications').set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ title: 'Role', appliedAt, timeZone: 'Asia/Tokyo' }).expect(201);
     const url = `/applications/${application.id}`;
-    const { body: note } = await request(app.getHttpServer()).post(`${url}/notes`)
+    const { body: note } = await request(app.getHttpServer()).post(`${url}/notes`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ content: 'Tokyo interview' }).expect(201);
-    await request(app.getHttpServer()).patch(`${url}/status`)
+    await request(app.getHttpServer()).patch(`${url}/status`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ status: 'IN_PROGRESS' }).expect(200);
     const stored = await prisma.application.findUniqueOrThrow({ where: { id: application.id } });
     const storedNote = await prisma.applicationNote.findUniqueOrThrow({ where: { id: note.id } });
@@ -262,9 +262,9 @@ describe('Application timeline (PostgreSQL)', () => {
   it('returns the same 404 for missing and foreign applications, even with a userId query', async () => {
     const other = await register();
     const application = await createApplication(other.id);
-    await request(app.getHttpServer()).post(`/applications/${application.id}/notes`)
+    await request(app.getHttpServer()).post(`/applications/${application.id}/notes`).set('Origin', 'http://localhost:5173')
       .set('Cookie', other.cookie).send({ content: 'Private' }).expect(201);
-    await request(app.getHttpServer()).patch(`/applications/${application.id}/status`)
+    await request(app.getHttpServer()).patch(`/applications/${application.id}/status`).set('Origin', 'http://localhost:5173')
       .set('Cookie', other.cookie).send({ status: 'IN_PROGRESS' }).expect(200);
 
     for (const id of [randomUUID(), application.id]) {

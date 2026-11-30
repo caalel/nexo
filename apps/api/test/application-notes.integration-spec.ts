@@ -58,7 +58,7 @@ describe('Application notes (PostgreSQL)', () => {
     const application = await createApplication();
 
     const { body } = await request(app.getHttpServer())
-      .post(`/applications/${application.id}/notes`)
+      .post(`/applications/${application.id}/notes`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ content: '  Interview  ' })
       .expect(201);
@@ -83,9 +83,9 @@ describe('Application notes (PostgreSQL)', () => {
     });
 
     for (const input of [{}, { content: null }, { content: 1 }, { content: ' \t ' }, { content: 'Valid', createdAt: '2020-01-01' }]) {
-      await request(app.getHttpServer()).post(`/applications/${application.id}/notes`)
+      await request(app.getHttpServer()).post(`/applications/${application.id}/notes`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie).send(input).expect(400);
-      await request(app.getHttpServer()).patch(`/applications/${application.id}/notes/${note.id}`)
+      await request(app.getHttpServer()).patch(`/applications/${application.id}/notes/${note.id}`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie).send(input).expect(400);
     }
 
@@ -118,20 +118,20 @@ describe('Application notes (PostgreSQL)', () => {
   it('enforces the same trimmed UTF-16 limit for creation and editing', async () => {
     const application = await createApplication();
     const url = `/applications/${application.id}/notes`;
-    const { body: note } = await request(app.getHttpServer()).post(url)
+    const { body: note } = await request(app.getHttpServer()).post(url).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ content: 'Original' }).expect(201);
 
     for (const content of ['x'.repeat(4999), 'x'.repeat(5000), '😀'.repeat(2500), `${'a'.repeat(4998)}\nb`]) {
       const input = { content: ` \n${content}\t ` };
-      const created = await request(app.getHttpServer()).post(url).set('Cookie', owner.cookie).send(input).expect(201);
-      const updated = await request(app.getHttpServer()).patch(`${url}/${note.id}`).set('Cookie', owner.cookie).send(input).expect(200);
+      const created = await request(app.getHttpServer()).post(url).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send(input).expect(201);
+      const updated = await request(app.getHttpServer()).patch(`${url}/${note.id}`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send(input).expect(200);
       expect(created.body.content).toBe(content);
       expect(updated.body.content).toBe(content);
     }
 
     for (const content of [' \n ', 'x'.repeat(5001), '😀'.repeat(2501)]) {
-      await request(app.getHttpServer()).post(url).set('Cookie', owner.cookie).send({ content }).expect(400);
-      await request(app.getHttpServer()).patch(`${url}/${note.id}`).set('Cookie', owner.cookie).send({ content }).expect(400);
+      await request(app.getHttpServer()).post(url).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ content }).expect(400);
+      await request(app.getHttpServer()).patch(`${url}/${note.id}`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ content }).expect(400);
     }
   });
 
@@ -141,7 +141,7 @@ describe('Application notes (PostgreSQL)', () => {
     const second = await prisma.applicationNote.create({ data: { id: randomUUID(), applicationId: application.id, content: 'Second', sequence: 2 } });
 
     const { body } = await request(app.getHttpServer())
-      .patch(`/applications/${application.id}/notes/${first.id}`)
+      .patch(`/applications/${application.id}/notes/${first.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ content: '  Revised  ' }).expect(200);
     expect(body).toEqual({
       id: first.id, applicationId: application.id, content: 'Revised',
@@ -149,7 +149,7 @@ describe('Application notes (PostgreSQL)', () => {
     });
 
     const response = await request(app.getHttpServer())
-      .delete(`/applications/${application.id}/notes/${first.id}`)
+      .delete(`/applications/${application.id}/notes/${first.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).expect(204);
     expect(response.text).toBe('');
     expect(await prisma.applicationNote.findUnique({ where: { id: first.id } })).toBeNull();
@@ -159,10 +159,10 @@ describe('Application notes (PostgreSQL)', () => {
   it('requires authentication for every note endpoint', async () => {
     const application = await createApplication();
     const url = `/applications/${application.id}/notes`;
-    await request(app.getHttpServer()).post(url).send({ content: 'Note' }).expect(401);
+    await request(app.getHttpServer()).post(url).set('Origin', 'http://localhost:5173').send({ content: 'Note' }).expect(401);
     await request(app.getHttpServer()).get(url).expect(401);
-    await request(app.getHttpServer()).patch(`${url}/${randomUUID()}`).send({ content: 'Note' }).expect(401);
-    await request(app.getHttpServer()).delete(`${url}/${randomUUID()}`).expect(401);
+    await request(app.getHttpServer()).patch(`${url}/${randomUUID()}`).set('Origin', 'http://localhost:5173').send({ content: 'Note' }).expect(401);
+    await request(app.getHttpServer()).delete(`${url}/${randomUUID()}`).set('Origin', 'http://localhost:5173').expect(401);
   });
 
   it('rejects duplicate note sequences for one application in PostgreSQL', async () => {
@@ -182,21 +182,21 @@ describe('Application notes (PostgreSQL)', () => {
     const application = await createApplication();
     const url = `/applications/${application.id}/notes`;
     const first = await request(app.getHttpServer())
-      .post(url).set('Cookie', owner.cookie).send({ content: 'First' }).expect(201);
+      .post(url).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ content: 'First' }).expect(201);
     const firstStored = await prisma.applicationNote.findUniqueOrThrow({ where: { id: first.body.id } });
     const beforeDelete = await prisma.application.findUniqueOrThrow({ where: { id: application.id } });
     expect(firstStored.sequence).toBe(1);
     expect(beforeDelete.lastEventSequence).toBe(1);
     expect(beforeDelete.lastEventAt).toEqual(firstStored.createdAt);
 
-    await request(app.getHttpServer()).delete(`${url}/${first.body.id}`)
+    await request(app.getHttpServer()).delete(`${url}/${first.body.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).expect(204);
     const afterDelete = await prisma.application.findUniqueOrThrow({ where: { id: application.id } });
     expect(afterDelete.lastEventSequence).toBe(1);
     expect(afterDelete.lastEventAt).toEqual(firstStored.createdAt);
 
     const second = await request(app.getHttpServer())
-      .post(url).set('Cookie', owner.cookie).send({ content: 'Second' }).expect(201);
+      .post(url).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ content: 'Second' }).expect(201);
     const secondStored = await prisma.applicationNote.findUniqueOrThrow({ where: { id: second.body.id } });
     expect(secondStored.sequence).toBe(2);
     expect(secondStored.createdAt >= firstStored.createdAt).toBe(true);
@@ -216,20 +216,20 @@ describe('Application notes (PostgreSQL)', () => {
 
     for (const id of [randomUUID(), foreignApplication.id]) {
       const url = `/applications/${id}/notes`;
-      await request(app.getHttpServer()).post(url).set('Cookie', owner.cookie).send({ content: 'New' }).expect(404);
+      await request(app.getHttpServer()).post(url).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ content: 'New' }).expect(404);
       await request(app.getHttpServer()).get(url).set('Cookie', owner.cookie).expect(404);
-      await request(app.getHttpServer()).patch(`${url}/${foreignNote.id}`).set('Cookie', owner.cookie).send({ content: 'Changed' }).expect(404);
-      await request(app.getHttpServer()).delete(`${url}/${foreignNote.id}`).set('Cookie', owner.cookie).expect(404);
+      await request(app.getHttpServer()).patch(`${url}/${foreignNote.id}`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ content: 'Changed' }).expect(404);
+      await request(app.getHttpServer()).delete(`${url}/${foreignNote.id}`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).expect(404);
     }
 
     const ownUrl = `/applications/${ownApplication.id}/notes`;
-    await request(app.getHttpServer()).patch(`${ownUrl}/${randomUUID()}`).set('Cookie', owner.cookie).send({ content: 'Changed' }).expect(404);
-    await request(app.getHttpServer()).delete(`${ownUrl}/${randomUUID()}`).set('Cookie', owner.cookie).expect(404);
-    await request(app.getHttpServer()).patch(`${ownUrl}/${foreignNote.id}`).set('Cookie', owner.cookie).send({ content: 'Changed' }).expect(404);
-    await request(app.getHttpServer()).delete(`${ownUrl}/${foreignNote.id}`).set('Cookie', owner.cookie).expect(404);
+    await request(app.getHttpServer()).patch(`${ownUrl}/${randomUUID()}`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ content: 'Changed' }).expect(404);
+    await request(app.getHttpServer()).delete(`${ownUrl}/${randomUUID()}`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).expect(404);
+    await request(app.getHttpServer()).patch(`${ownUrl}/${foreignNote.id}`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ content: 'Changed' }).expect(404);
+    await request(app.getHttpServer()).delete(`${ownUrl}/${foreignNote.id}`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).expect(404);
     const otherOwnUrl = `/applications/${otherOwnApplication.id}/notes/${ownNote.id}`;
-    await request(app.getHttpServer()).patch(otherOwnUrl).set('Cookie', owner.cookie).send({ content: 'Changed' }).expect(404);
-    await request(app.getHttpServer()).delete(otherOwnUrl).set('Cookie', owner.cookie).expect(404);
+    await request(app.getHttpServer()).patch(otherOwnUrl).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ content: 'Changed' }).expect(404);
+    await request(app.getHttpServer()).delete(otherOwnUrl).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).expect(404);
 
     expect((await prisma.applicationNote.findUniqueOrThrow({ where: { id: foreignNote.id } })).content).toBe('Private');
     expect((await prisma.applicationNote.findUniqueOrThrow({ where: { id: ownNote.id } })).content).toBe('Own');

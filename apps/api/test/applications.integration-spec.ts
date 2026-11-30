@@ -37,7 +37,7 @@ describe('Applications (PostgreSQL)', () => {
 
   async function expectBadRequest(input: object) {
     const { body } = await request(app.getHttpServer())
-      .post('/applications')
+      .post('/applications').set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send(input)
       .expect(400);
@@ -57,7 +57,7 @@ describe('Applications (PostgreSQL)', () => {
 
   async function expectInvalidEdit(id: string, input: object) {
     const { body } = await request(app.getHttpServer())
-      .patch(`/applications/${id}`)
+      .patch(`/applications/${id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send(input)
       .expect(400);
@@ -156,12 +156,12 @@ describe('Applications (PostgreSQL)', () => {
   });
 
   it('requires authentication', async () => {
-    await request(app.getHttpServer()).post('/applications').send({ title: 'Role', appliedAt, timeZone }).expect(401);
+    await request(app.getHttpServer()).post('/applications').set('Origin', 'http://localhost:5173').send({ title: 'Role', appliedAt, timeZone }).expect(401);
   });
 
   it('creates an application for the session owner without initial activity', async () => {
     const { body } = await request(app.getHttpServer())
-      .post('/applications')
+      .post('/applications').set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ title: '  Developer  ', company: '  Nexo  ', url: '  https://example.com/job  ', appliedAt, timeZone })
       .expect(201);
@@ -195,14 +195,14 @@ describe('Applications (PostgreSQL)', () => {
     const url = prefix + 'a'.repeat(2048 - prefix.length);
 
     const complete = await request(app.getHttpServer())
-      .post('/applications').set('Cookie', owner.cookie)
+      .post('/applications').set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie)
       .send({ title: `  ${title}  `, company: `  ${company}  `, url: `  ${url}  `, appliedAt, timeZone })
       .expect(201);
     expect(complete.body).toMatchObject({ title, company, url });
 
     for (const value of [undefined, null, '', ' \t ']) {
       const { body } = await request(app.getHttpServer())
-        .post('/applications').set('Cookie', owner.cookie)
+        .post('/applications').set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie)
         .send({ title: 'Role', company: value, url: value, appliedAt, timeZone })
         .expect(201);
       expect(body).toMatchObject({ company: null, url: null });
@@ -258,7 +258,7 @@ describe('Applications (PostgreSQL)', () => {
 
   it('requires a valid IANA time zone', async () => {
     for (const validTimeZone of ['America/Sao_Paulo', 'Asia/Tokyo', 'UTC', 'US/Eastern']) {
-      const response = await request(app.getHttpServer()).post('/applications')
+      const response = await request(app.getHttpServer()).post('/applications').set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie).send({ title: 'Role', appliedAt, timeZone: validTimeZone }).expect(201);
       expect(response.body.timeZone).toBe(validTimeZone);
     }
@@ -275,7 +275,7 @@ describe('Applications (PostgreSQL)', () => {
     try {
       // At this instant it is December 31 in Los Angeles and January 1 in Tokyo.
       const losAngelesToday = await request(app.getHttpServer())
-        .post('/applications')
+        .post('/applications').set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ title: 'Role', appliedAt: '2019-12-31', timeZone: 'America/Los_Angeles' })
         .expect(201);
@@ -284,7 +284,7 @@ describe('Applications (PostgreSQL)', () => {
       await expectBadRequest({ title: 'Role', appliedAt: '2020-01-01', timeZone: 'America/Los_Angeles' });
 
       const tokyoToday = await request(app.getHttpServer())
-        .post('/applications')
+        .post('/applications').set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ title: 'Role', appliedAt: '2020-01-01', timeZone: 'Asia/Tokyo' })
         .expect(201);
@@ -436,7 +436,7 @@ describe('Applications (PostgreSQL)', () => {
   });
 
   it.each(['patch', 'delete'] as const)('requires authentication for %s /applications/:id', async (method) => {
-    await request(app.getHttpServer())[method](`/applications/${randomUUID()}`)
+    await request(app.getHttpServer())[method](`/applications/${randomUUID()}`).set('Origin', 'http://localhost:5173')
       .send({ title: 'Updated role' })
       .expect(401);
   });
@@ -445,7 +445,7 @@ describe('Applications (PostgreSQL)', () => {
     const original = await createStoredApplication();
 
     const { body } = await request(app.getHttpServer())
-      .patch(`/applications/${original.id}`)
+      .patch(`/applications/${original.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ title: '  Updated role  ' })
       .expect(200);
@@ -469,7 +469,7 @@ describe('Applications (PostgreSQL)', () => {
     const original = await createStoredApplication();
 
     const company = await request(app.getHttpServer())
-      .patch(`/applications/${original.id}`)
+      .patch(`/applications/${original.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ company: '  New company  ' })
       .expect(200);
@@ -481,7 +481,7 @@ describe('Applications (PostgreSQL)', () => {
     });
 
     const url = await request(app.getHttpServer())
-      .patch(`/applications/${original.id}`)
+      .patch(`/applications/${original.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ url: '  https://example.com/new  ' })
       .expect(200);
@@ -497,7 +497,7 @@ describe('Applications (PostgreSQL)', () => {
     const original = await createStoredApplication();
 
     const { body } = await request(app.getHttpServer())
-      .patch(`/applications/${original.id}`)
+      .patch(`/applications/${original.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ title: '  New title  ', company: ' \t ', url: null, appliedAt: '2020-02-29' })
       .expect(200);
@@ -517,7 +517,7 @@ describe('Applications (PostgreSQL)', () => {
     expect(stored.appliedAt.toISOString()).toBe('2020-02-29T00:00:00.000Z');
 
     const cleared = await request(app.getHttpServer())
-      .patch(`/applications/${original.id}`)
+      .patch(`/applications/${original.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ company: null, url: ' \t ' })
       .expect(200);
@@ -572,19 +572,19 @@ describe('Applications (PostgreSQL)', () => {
 
     try {
       await request(app.getHttpServer())
-        .patch(`/applications/${original.id}`)
+        .patch(`/applications/${original.id}`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ appliedAt: '2019-12-31' })
         .expect(200);
 
       await request(app.getHttpServer())
-        .patch(`/applications/${original.id}`)
+        .patch(`/applications/${original.id}`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ appliedAt: '2020-01-01' })
         .expect(400);
 
       const tokyo = await request(app.getHttpServer())
-        .patch(`/applications/${tokyoApplication.id}`)
+        .patch(`/applications/${tokyoApplication.id}`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ appliedAt: '2020-01-01' })
         .expect(200);
@@ -600,7 +600,7 @@ describe('Applications (PostgreSQL)', () => {
 
     for (const id of [randomUUID(), foreign.id]) {
       await request(app.getHttpServer())
-        .patch(`/applications/${id}`)
+        .patch(`/applications/${id}`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ title: 'Unauthorized' })
         .expect(404);
@@ -614,13 +614,13 @@ describe('Applications (PostgreSQL)', () => {
     const foreign = await createStoredApplication(otherUser.id);
 
     await request(app.getHttpServer())
-      .patch(`/applications/${foreign.id}/status`)
+      .patch(`/applications/${foreign.id}/status`).set('Origin', 'http://localhost:5173')
       .send({ status: 'IN_PROGRESS' })
       .expect(401);
 
     for (const id of [randomUUID(), foreign.id]) {
       await request(app.getHttpServer())
-        .patch(`/applications/${id}/status`)
+        .patch(`/applications/${id}/status`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ status: 'IN_PROGRESS' })
         .expect(404);
@@ -637,14 +637,14 @@ describe('Applications (PostgreSQL)', () => {
       { status: 1 }, { status: 'IN_PROGRESS', fromStatus: 'REJECTED' },
       { status: 'IN_PROGRESS', createdAt: '2020-01-01' }]) {
       await request(app.getHttpServer())
-        .patch(`/applications/${original.id}/status`)
+        .patch(`/applications/${original.id}/status`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send(body)
         .expect(400);
     }
 
     await request(app.getHttpServer())
-      .patch(`/applications/${original.id}/status`)
+      .patch(`/applications/${original.id}/status`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ status: 'AWAITING_RESPONSE' })
       .expect(400);
@@ -661,7 +661,7 @@ describe('Applications (PostgreSQL)', () => {
 
     for (const status of sequence) {
       const { body } = await request(app.getHttpServer())
-        .patch(`/applications/${original.id}/status`)
+        .patch(`/applications/${original.id}/status`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ status })
         .expect(200);
@@ -689,7 +689,7 @@ describe('Applications (PostgreSQL)', () => {
     const original = await createStoredApplication();
 
     const responses = await Promise.all(Array.from({ length: 2 }, () => request(app.getHttpServer())
-      .patch(`/applications/${original.id}/status`)
+      .patch(`/applications/${original.id}/status`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ status: 'IN_PROGRESS' })));
 
@@ -703,7 +703,7 @@ describe('Applications (PostgreSQL)', () => {
     const original = await createStoredApplication();
 
     const responses = await Promise.all(['IN_PROGRESS', 'REJECTED'].map((status) => request(app.getHttpServer())
-      .patch(`/applications/${original.id}/status`)
+      .patch(`/applications/${original.id}/status`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ status })));
 
@@ -728,7 +728,7 @@ describe('Applications (PostgreSQL)', () => {
 
     try {
       await request(app.getHttpServer())
-        .patch(`/applications/${original.id}/status`)
+        .patch(`/applications/${original.id}/status`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ status: 'IN_PROGRESS' })
         .expect(500);
@@ -749,7 +749,7 @@ describe('Applications (PostgreSQL)', () => {
 
     for (const status of ['IN_PROGRESS', 'OFFER_RECEIVED'] as const) {
       await request(app.getHttpServer())
-        .patch(`/applications/${original.id}/status`)
+        .patch(`/applications/${original.id}/status`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ status })
         .expect(200);
@@ -761,7 +761,7 @@ describe('Applications (PostgreSQL)', () => {
     expect(beforeUndo.map((change) => change.sequence)).toEqual([1, 2]);
 
     const undone = await request(app.getHttpServer())
-      .post(`/applications/${original.id}/status/undo`)
+      .post(`/applications/${original.id}/status/undo`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .expect(200);
     expect(undone.body).toMatchObject({ id: original.id, status: 'IN_PROGRESS', appliedAt: '2020-01-01' });
@@ -770,7 +770,7 @@ describe('Applications (PostgreSQL)', () => {
       .toMatchObject([{ id: beforeUndo[0].id, sequence: 1 }]);
 
     await request(app.getHttpServer())
-      .patch(`/applications/${original.id}/status`)
+      .patch(`/applications/${original.id}/status`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ status: 'REJECTED' })
       .expect(200);
@@ -786,7 +786,7 @@ describe('Applications (PostgreSQL)', () => {
   it('rejects duplicate sequence positions for one application in PostgreSQL', async () => {
     const original = await createStoredApplication();
     await request(app.getHttpServer())
-      .patch(`/applications/${original.id}/status`)
+      .patch(`/applications/${original.id}/status`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ status: 'IN_PROGRESS' })
       .expect(200);
@@ -804,7 +804,7 @@ describe('Applications (PostgreSQL)', () => {
 
     for (const status of ['IN_PROGRESS', 'HIRED', 'AWAITING_RESPONSE'] as const) {
       await request(app.getHttpServer())
-        .patch(`/applications/${original.id}/status`)
+        .patch(`/applications/${original.id}/status`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ status })
         .expect(200);
@@ -812,7 +812,7 @@ describe('Applications (PostgreSQL)', () => {
 
     for (const [index, status] of ['HIRED', 'IN_PROGRESS', 'AWAITING_RESPONSE'].entries()) {
       const { body } = await request(app.getHttpServer())
-        .post(`/applications/${original.id}/status/undo`)
+        .post(`/applications/${original.id}/status/undo`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .expect(200);
       expect(body.status).toBe(status);
@@ -822,7 +822,7 @@ describe('Applications (PostgreSQL)', () => {
     expect((await prisma.application.findUniqueOrThrow({ where: { id: original.id } })).status)
       .toBe('AWAITING_RESPONSE');
     await request(app.getHttpServer())
-      .post(`/applications/${original.id}/status/undo`)
+      .post(`/applications/${original.id}/status/undo`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .expect(400);
   });
@@ -831,7 +831,7 @@ describe('Applications (PostgreSQL)', () => {
     const otherUser = await register();
     const foreign = await createStoredApplication(otherUser.id);
     await request(app.getHttpServer())
-      .patch(`/applications/${foreign.id}/status`)
+      .patch(`/applications/${foreign.id}/status`).set('Origin', 'http://localhost:5173')
       .set('Cookie', otherUser.cookie)
       .send({ status: 'IN_PROGRESS' })
       .expect(200);
@@ -841,11 +841,11 @@ describe('Applications (PostgreSQL)', () => {
     });
 
     await request(app.getHttpServer())
-      .post(`/applications/${foreign.id}/status/undo`)
+      .post(`/applications/${foreign.id}/status/undo`).set('Origin', 'http://localhost:5173')
       .expect(401);
     for (const id of [randomUUID(), foreign.id]) {
       await request(app.getHttpServer())
-        .post(`/applications/${id}/status/undo`)
+        .post(`/applications/${id}/status/undo`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .expect(404);
     }
@@ -879,7 +879,7 @@ describe('Applications (PostgreSQL)', () => {
     expect(history.map((change) => change.sequence)).toEqual([1, 2]);
 
     const { body } = await request(app.getHttpServer())
-      .post(`/applications/${original.id}/status/undo`)
+      .post(`/applications/${original.id}/status/undo`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .expect(200);
     expect(body.status).toBe('IN_PROGRESS');
@@ -890,17 +890,17 @@ describe('Applications (PostgreSQL)', () => {
   it('serializes concurrent undo and status change on the same application', async () => {
     const original = await createStoredApplication();
     await request(app.getHttpServer())
-      .patch(`/applications/${original.id}/status`)
+      .patch(`/applications/${original.id}/status`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ status: 'IN_PROGRESS' })
       .expect(200);
 
     const [undoResponse, changeResponse] = await Promise.all([
       request(app.getHttpServer())
-        .post(`/applications/${original.id}/status/undo`)
+        .post(`/applications/${original.id}/status/undo`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie),
       request(app.getHttpServer())
-        .patch(`/applications/${original.id}/status`)
+        .patch(`/applications/${original.id}/status`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ status: 'HIRED' }),
     ]);
@@ -920,14 +920,14 @@ describe('Applications (PostgreSQL)', () => {
     const original = await createStoredApplication();
     for (const status of ['IN_PROGRESS', 'OFFER_RECEIVED'] as const) {
       await request(app.getHttpServer())
-        .patch(`/applications/${original.id}/status`)
+        .patch(`/applications/${original.id}/status`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .send({ status })
         .expect(200);
     }
 
     const responses = await Promise.all(Array.from({ length: 2 }, () => request(app.getHttpServer())
-      .post(`/applications/${original.id}/status/undo`)
+      .post(`/applications/${original.id}/status/undo`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)));
 
     expect(responses.map((response) => response.status)).toEqual([200, 200]);
@@ -941,7 +941,7 @@ describe('Applications (PostgreSQL)', () => {
   it('rolls back undo when deleting the history record fails', async () => {
     const original = await createStoredApplication();
     await request(app.getHttpServer())
-      .patch(`/applications/${original.id}/status`)
+      .patch(`/applications/${original.id}/status`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ status: 'IN_PROGRESS' })
       .expect(200);
@@ -959,7 +959,7 @@ describe('Applications (PostgreSQL)', () => {
       );
 
       await request(app.getHttpServer())
-        .post(`/applications/${original.id}/status/undo`)
+        .post(`/applications/${original.id}/status/undo`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .expect(500);
 
@@ -988,7 +988,7 @@ describe('Applications (PostgreSQL)', () => {
     });
 
     await request(app.getHttpServer())
-      .patch(`/applications/${original.id}`)
+      .patch(`/applications/${original.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ appliedAt: '2019-12-28' })
       .expect(200);
@@ -996,7 +996,7 @@ describe('Applications (PostgreSQL)', () => {
 
     await prisma.applicationNote.delete({ where: { id: note.id } });
     const equalToFirstStatus = await request(app.getHttpServer())
-      .patch(`/applications/${original.id}`)
+      .patch(`/applications/${original.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ appliedAt: '2019-12-31' })
       .expect(200);
@@ -1015,7 +1015,7 @@ describe('Applications (PostgreSQL)', () => {
     });
 
     const response = await request(app.getHttpServer())
-      .delete(`/applications/${original.id}`)
+      .delete(`/applications/${original.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .expect(204);
 
@@ -1031,7 +1031,7 @@ describe('Applications (PostgreSQL)', () => {
 
     for (const id of [randomUUID(), foreign.id]) {
       await request(app.getHttpServer())
-        .delete(`/applications/${id}`)
+        .delete(`/applications/${id}`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie)
         .expect(404);
     }
@@ -1043,13 +1043,13 @@ describe('Applications (PostgreSQL)', () => {
     const application = await createStoredApplication();
     const baseUrl = `/applications/${application.id}`;
     const firstNote = await request(app.getHttpServer())
-      .post(`${baseUrl}/notes`).set('Cookie', owner.cookie).send({ content: 'First' }).expect(201);
+      .post(`${baseUrl}/notes`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ content: 'First' }).expect(201);
     await request(app.getHttpServer())
-      .patch(`${baseUrl}/status`).set('Cookie', owner.cookie).send({ status: 'IN_PROGRESS' }).expect(200);
+      .patch(`${baseUrl}/status`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ status: 'IN_PROGRESS' }).expect(200);
     const secondNote = await request(app.getHttpServer())
-      .post(`${baseUrl}/notes`).set('Cookie', owner.cookie).send({ content: 'Second' }).expect(201);
+      .post(`${baseUrl}/notes`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ content: 'Second' }).expect(201);
     await request(app.getHttpServer())
-      .patch(`${baseUrl}/status`).set('Cookie', owner.cookie).send({ status: 'OFFER_RECEIVED' }).expect(200);
+      .patch(`${baseUrl}/status`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ status: 'OFFER_RECEIVED' }).expect(200);
 
     const notes = await prisma.applicationNote.findMany({
       where: { applicationId: application.id }, orderBy: { sequence: 'asc' },
@@ -1067,8 +1067,8 @@ describe('Applications (PostgreSQL)', () => {
     expect(beforeRemoval.lastEventSequence).toBe(4);
     expect(beforeRemoval.lastEventAt).toEqual(history[1].createdAt);
 
-    await request(app.getHttpServer()).post(`${baseUrl}/status/undo`).set('Cookie', owner.cookie).expect(200);
-    await request(app.getHttpServer()).delete(`${baseUrl}/notes/${secondNote.body.id}`)
+    await request(app.getHttpServer()).post(`${baseUrl}/status/undo`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).expect(200);
+    await request(app.getHttpServer()).delete(`${baseUrl}/notes/${secondNote.body.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).expect(204);
     expect(await prisma.applicationStatusHistory.findMany({ where: { applicationId: application.id } }))
       .toMatchObject([{ sequence: 2, toStatus: 'IN_PROGRESS' }]);
@@ -1079,7 +1079,7 @@ describe('Applications (PostgreSQL)', () => {
     expect(afterRemoval.lastEventAt).toEqual(beforeRemoval.lastEventAt);
 
     await request(app.getHttpServer())
-      .patch(`${baseUrl}/status`).set('Cookie', owner.cookie).send({ status: 'REJECTED' }).expect(200);
+      .patch(`${baseUrl}/status`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).send({ status: 'REJECTED' }).expect(200);
     const latest = await prisma.applicationStatusHistory.findFirstOrThrow({
       where: { applicationId: application.id }, orderBy: { sequence: 'desc' },
     });
@@ -1093,9 +1093,9 @@ describe('Applications (PostgreSQL)', () => {
     const baseUrl = `/applications/${application.id}`;
 
     const [noteResponse, statusResponse] = await Promise.all([
-      request(app.getHttpServer()).post(`${baseUrl}/notes`)
+      request(app.getHttpServer()).post(`${baseUrl}/notes`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie).send({ content: 'Concurrent' }),
-      request(app.getHttpServer()).patch(`${baseUrl}/status`)
+      request(app.getHttpServer()).patch(`${baseUrl}/status`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie).send({ status: 'IN_PROGRESS' }),
     ]);
 
@@ -1121,7 +1121,7 @@ describe('Applications (PostgreSQL)', () => {
 
     try {
       await request(app.getHttpServer())
-        .post(`/applications/${application.id}/notes`)
+        .post(`/applications/${application.id}/notes`).set('Origin', 'http://localhost:5173')
         .set('Cookie', owner.cookie).send({ content: 'Blocked' }).expect(500);
 
       expect(await prisma.applicationNote.count({ where: { applicationId: application.id } })).toBe(0);
@@ -1143,7 +1143,7 @@ describe('Applications (PostgreSQL)', () => {
       });
       await tx.application.update({ where: { id: application.id },
         data: { status: 'IN_PROGRESS', lastEventSequence: 1, lastEventAt: eventAt } });
-    }, () => request(app.getHttpServer()).patch(`/applications/${application.id}/status`)
+    }, () => request(app.getHttpServer()).patch(`/applications/${application.id}/status`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ status: 'HIRED' }));
 
     expect(response.status).toBe(200);
@@ -1162,7 +1162,7 @@ describe('Applications (PostgreSQL)', () => {
         content: 'First', sequence: 1, createdAt: eventAt } });
       await tx.application.update({ where: { id: application.id },
         data: { lastEventSequence: 1, lastEventAt: eventAt } });
-    }, () => request(app.getHttpServer()).patch(`/applications/${application.id}`)
+    }, () => request(app.getHttpServer()).patch(`/applications/${application.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ appliedAt: '2020-01-03' }));
 
     expect(response.status).toBe(400);
@@ -1211,9 +1211,9 @@ describe('Applications (PostgreSQL)', () => {
     const future = new Date('2999-01-01T00:00:00.000Z');
     await prisma.application.update({ where: { id: application.id }, data: { lastEventAt: future } });
 
-    await request(app.getHttpServer()).post(`/applications/${application.id}/notes`)
+    await request(app.getHttpServer()).post(`/applications/${application.id}/notes`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ content: 'New' }).expect(409);
-    await request(app.getHttpServer()).patch(`/applications/${application.id}/status`)
+    await request(app.getHttpServer()).patch(`/applications/${application.id}/status`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ status: 'IN_PROGRESS' }).expect(409);
 
     expect(await prisma.applicationNote.count({ where: { applicationId: application.id } })).toBe(0);
@@ -1232,11 +1232,11 @@ describe('Applications (PostgreSQL)', () => {
     const valid = await createStoredApplication(owner.id, appliedDate, 'Pacific/Kiritimati');
     const invalid = await createStoredApplication(owner.id, appliedDate, 'Etc/GMT+12');
 
-    await request(app.getHttpServer()).post(`/applications/${valid.id}/notes`)
+    await request(app.getHttpServer()).post(`/applications/${valid.id}/notes`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ content: 'Allowed' }).expect(201);
-    await request(app.getHttpServer()).post(`/applications/${invalid.id}/notes`)
+    await request(app.getHttpServer()).post(`/applications/${invalid.id}/notes`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ content: 'Rejected' }).expect(400);
-    await request(app.getHttpServer()).patch(`/applications/${invalid.id}/status`)
+    await request(app.getHttpServer()).patch(`/applications/${invalid.id}/status`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ status: 'IN_PROGRESS' }).expect(400);
 
     expect(await prisma.applicationNote.count({ where: { applicationId: invalid.id } })).toBe(0);
@@ -1254,11 +1254,11 @@ describe('Applications (PostgreSQL)', () => {
       where: { id: application.id }, data: { lastEventSequence: 1, lastEventAt: recordedAt },
     });
     expect('2020-01-03' > formatCalendarDate(recordedAt, parseTimeZone(timeZone))).toBe(true);
-    await request(app.getHttpServer()).delete(`/applications/${application.id}/notes/${note.id}`)
+    await request(app.getHttpServer()).delete(`/applications/${application.id}/notes/${note.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).expect(204);
 
     const { body } = await request(app.getHttpServer())
-      .patch(`/applications/${application.id}`)
+      .patch(`/applications/${application.id}`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie).send({ appliedAt: '2020-01-03' }).expect(200);
 
     expect(body.appliedAt).toBe('2020-01-03');

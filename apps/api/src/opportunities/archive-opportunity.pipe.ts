@@ -1,4 +1,5 @@
 import { BadRequestException, type PipeTransform } from '@nestjs/common';
+import { assertNoNul } from '../common/no-nul.pipe.js';
 
 export interface ArchiveOpportunityInput {
   archiveReason: string | null;
@@ -11,6 +12,8 @@ export class ArchiveOpportunityPipe implements PipeTransform<unknown, ArchiveOpp
     }
 
     const body = value as Record<string, unknown>;
+    assertNoNul(body.archiveReason);
+
     if (Object.keys(body).some((key) => key !== 'archiveReason')) {
       throw new BadRequestException('Only archiveReason is accepted');
     }
