@@ -270,6 +270,7 @@ describe('Application resume association (PostgreSQL)', () => {
   it.each(['create', 'associate'] as const)('returns 404 when resume deletion wins against %s', async (operation) => {
     const cv = await resume();
     const { body } = await create().expect(201);
+    const applications = await prisma.application.findMany({ where: { userId: owner.id }, orderBy: { id: 'asc' } });
     const response = await whileRowLocked('resume', cv.id,
       () => operation === 'create' ? create({ ...base, resumeId: cv.id }) : associate(body.id, cv.id),
       (tx) => tx.resume.delete({ where: { id: cv.id } }),
@@ -278,6 +279,7 @@ describe('Application resume association (PostgreSQL)', () => {
     expect(response.status).toBe(404);
     expect((await prisma.application.findUniqueOrThrow({ where: { id: body.id } })).resumeId).toBeNull();
     expect(await prisma.application.count({ where: { resumeId: cv.id } })).toBe(0);
+    expect(await prisma.application.findMany({ where: { userId: owner.id }, orderBy: { id: 'asc' } })).toEqual(applications);
   });
 
   it('rechecks resume ownership after waiting for a concurrent ownership change', async () => {

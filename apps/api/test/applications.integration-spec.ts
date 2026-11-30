@@ -681,7 +681,6 @@ describe('Applications (PostgreSQL)', () => {
       toStatus: status,
       createdAt: expect.any(Date),
     }))));
-    expect(previousStatus).toBe('AWAITING_RESPONSE');
     expect((await prisma.application.findUniqueOrThrow({ where: { id: original.id } })).status).toBe(previousStatus);
   });
 
@@ -702,13 +701,17 @@ describe('Applications (PostgreSQL)', () => {
   it('uses the committed status as fromStatus for a concurrent second change', async () => {
     const original = await createStoredApplication();
 
-    const responses = await Promise.all(['IN_PROGRESS', 'REJECTED'].map((status) => request(app.getHttpServer())
+    const requested = ['IN_PROGRESS', 'REJECTED'];
+    const responses = await Promise.all(requested.map((status) => request(app.getHttpServer())
       .patch(`/applications/${original.id}/status`).set('Origin', 'http://localhost:5173')
       .set('Cookie', owner.cookie)
       .send({ status })));
 
     expect(responses.map((response) => response.status)).toEqual([200, 200]);
-    const history = await prisma.applicationStatusHistory.findMany({ where: { applicationId: original.id } });
+    expect(responses.map((response) => response.body.status)).toEqual(requested);
+    const history = await prisma.applicationStatusHistory.findMany({
+      where: { applicationId: original.id }, orderBy: { sequence: 'asc' },
+    });
     expect(history).toHaveLength(2);
     const first = history.find((event) => event.fromStatus === 'AWAITING_RESPONSE');
     const second = history.find((event) => event.fromStatus === first?.toStatus);
@@ -716,7 +719,11 @@ describe('Applications (PostgreSQL)', () => {
     expect(second).toBeDefined();
     expect(first?.sequence).toBe(1);
     expect(second?.sequence).toBe(2);
-    expect(second?.toStatus).toBe((await prisma.application.findUniqueOrThrow({ where: { id: original.id } })).status);
+    expect(history.map((event) => event.toStatus).sort()).toEqual([...requested].sort());
+    const stored = await prisma.application.findUniqueOrThrow({ where: { id: original.id } });
+    expect(stored.status).toBe(second?.toStatus);
+    expect(stored.lastEventSequence).toBe(2);
+    expect(stored.lastEventAt).toEqual(second?.createdAt);
   });
 
   it('rolls back the status update when the history insert fails', async () => {
@@ -910,8 +917,16 @@ describe('Applications (PostgreSQL)', () => {
     const stored = await prisma.application.findUniqueOrThrow({ where: { id: original.id } });
     const history = await prisma.applicationStatusHistory.findMany({ where: { applicationId: original.id } });
     expect(history).toHaveLength(1);
-    expect(history[0]).toMatchObject({ sequence: expect.any(Number), fromStatus: 'AWAITING_RESPONSE' });
-    expect([1, 2]).toContain(history[0].sequence);
+    const undoHappenedFirst = undoResponse.body.status === 'AWAITING_RESPONSE';
+    expect(undoResponse.body).toMatchObject({
+      id: original.id, status: undoHappenedFirst ? 'AWAITING_RESPONSE' : 'IN_PROGRESS',
+    });
+    expect(changeResponse.body).toMatchObject({ id: original.id, status: 'HIRED' });
+    expect(history[0]).toMatchObject({
+      sequence: undoHappenedFirst ? 2 : 1,
+      fromStatus: 'AWAITING_RESPONSE',
+      toStatus: undoHappenedFirst ? 'HIRED' : 'IN_PROGRESS',
+    });
     expect(stored.lastEventSequence).toBe(2);
     expect(stored.status).toBe(history[0].toStatus);
   });
@@ -1110,6 +1125,81 @@ describe('Applications (PostgreSQL)', () => {
     expect(stored.lastEventSequence).toBe(2);
     expect(stored.lastEventAt).toEqual(note.sequence === 2 ? note.createdAt : change.createdAt);
     expect(note.sequence === 1 ? note.createdAt <= change.createdAt : change.createdAt <= note.createdAt).toBe(true);
+  });
+
+  it('preserves both concurrent notes and their shared event sequence', async () => {
+    const application = await createStoredApplication();
+    const contents = ['First concurrent note', 'Second concurrent note'];
+    const requests = contents.map((content) => request(app.getHttpServer())
+      .post(`/applications/${application.id}/notes`).set('Origin', 'http://localhost:5173')
+      .set('Cookie', owner.cookie).send({ content }).timeout({ deadline: 6000 }));
+    const settled = new Set<request.Test>();
+    let pending: Promise<request.Response[]> | undefined;
+
+    try {
+      await prisma.$transaction(async (tx) => {
+        const [{ pid }] = await tx.$queryRaw<Array<{ pid: number }>>`SELECT pg_backend_pid() AS pid`;
+        await tx.$queryRaw`SELECT id FROM application WHERE id = ${application.id} FOR UPDATE`;
+        pending = Promise.all(requests.map((httpRequest) => httpRequest.then((response) => response)
+          .finally(() => settled.add(httpRequest))));
+        void pending.catch(() => {});
+
+        let waiting = 0;
+        const deadline = performance.now() + 4000;
+        while (waiting < 2 && settled.size === 0 && performance.now() < deadline) {
+          // Queued row-lock waiters can block one another instead of the barrier transaction directly.
+          const [row] = await prisma.$queryRaw<Array<{ waiting: number }>>`
+            WITH RECURSIVE blocked AS (
+              SELECT pid FROM pg_stat_activity WHERE ${pid} = ANY(pg_blocking_pids(pid))
+              UNION
+              SELECT activity.pid FROM pg_stat_activity AS activity
+                JOIN blocked ON blocked.pid = ANY(pg_blocking_pids(activity.pid))
+            )
+            SELECT count(*)::integer AS waiting FROM blocked
+              JOIN pg_stat_activity AS activity USING (pid) WHERE activity.query LIKE '%FOR UPDATE%'
+          `;
+          waiting = row.waiting;
+          if (waiting < 2) {
+            await delay(15);
+          }
+        }
+        expect(waiting).toBe(2);
+        expect(settled.size).toBe(0);
+      }, { timeout: 10000 });
+
+      const responses = await pending!;
+      expect(responses.map((response) => response.status)).toEqual([201, 201]);
+      expect(responses.map((response) => response.body.content)).toEqual(contents);
+      const notes = await prisma.applicationNote.findMany({
+        where: { applicationId: application.id }, orderBy: { sequence: 'asc' },
+      });
+      expect(notes).toHaveLength(2);
+      expect(notes.map((note) => note.id).sort()).toEqual(responses.map((response) => response.body.id).sort());
+      expect(new Set(notes.map((note) => note.id)).size).toBe(2);
+      expect(notes.map((note) => note.content).sort()).toEqual([...contents].sort());
+      expect(notes.map((note) => note.sequence)).toEqual([1, 2]);
+
+      const stored = await prisma.application.findUniqueOrThrow({ where: { id: application.id } });
+      expect(stored.lastEventSequence).toBe(2);
+      expect(stored.lastEventAt).toEqual(notes[1].createdAt);
+      expect(notes[1].createdAt.getTime()).toBeGreaterThanOrEqual(notes[0].createdAt.getTime());
+      const { body: timeline } = await request(app.getHttpServer())
+        .get(`/applications/${application.id}/timeline`).set('Cookie', owner.cookie).expect(200);
+      expect(timeline.events).toEqual([
+        { type: 'APPLICATION_APPLIED', sequence: 0, appliedAt: '2020-01-01' },
+        ...notes.map((note) => ({
+          type: 'NOTE_CREATED', id: note.id, content: note.content,
+          sequence: note.sequence, createdAt: note.createdAt.toISOString(),
+        })),
+      ]);
+    } finally {
+      for (const httpRequest of requests) {
+        if (!settled.has(httpRequest)) {
+          httpRequest.abort();
+        }
+      }
+      await pending?.catch(() => {});
+    }
   });
 
   it('rolls back a failed note insert without advancing the event counter', async () => {

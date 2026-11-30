@@ -265,8 +265,10 @@ it('downloads independently of mutations and cancels it on session replacement',
 it('downloads the associated binary and releases its temporary URL', async () => {
   const create = vi.fn(() => 'blob:associated')
   const revoke = vi.fn()
-  URL.createObjectURL = create
-  URL.revokeObjectURL = revoke
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = create
+    static revokeObjectURL = revoke
+  })
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
   const { user } = await details(resume.id)
   const button = await screen.findByRole('button', { name: i18n.t('resumes.download', { name: resume.fileName }) })

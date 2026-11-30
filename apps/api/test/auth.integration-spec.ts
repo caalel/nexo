@@ -98,13 +98,24 @@ describe('Authentication (PostgreSQL)', () => {
   });
 
   it('rejects registration from an untrusted origin', async () => {
-    const response = await request(app.getHttpServer()).post('/api/auth/sign-up/email')
-      .set('Origin', 'http://untrusted.example')
-      .send({ name: 'Nexo Test', email: `blocked-${randomUUID()}@example.com`, password });
-    if (response.body.user?.id) {
-      userIds.push(response.body.user.id);
+    const email = `blocked-${randomUUID()}@example.com`;
+    expect(await prisma.user.count({ where: { email } })).toBe(0);
+    expect(await prisma.account.count({ where: { user: { email } } })).toBe(0);
+    expect(await prisma.session.count({ where: { user: { email } } })).toBe(0);
+
+    try {
+      const response = await request(app.getHttpServer()).post('/api/auth/sign-up/email')
+        .set('Origin', 'http://untrusted.example')
+        .send({ name: 'Nexo Test', email, password });
+
+      expect(response.status).toBe(403);
+      expect(response.headers['set-cookie']).toBeUndefined();
+      expect(await prisma.user.count({ where: { email } })).toBe(0);
+      expect(await prisma.account.count({ where: { user: { email } } })).toBe(0);
+      expect(await prisma.session.count({ where: { user: { email } } })).toBe(0);
+    } finally {
+      await prisma.user.deleteMany({ where: { email } });
     }
-    expect(response.status).toBe(403);
   });
 
   it('returns no current session without a cookie', async () => {

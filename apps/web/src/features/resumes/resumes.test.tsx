@@ -206,6 +206,26 @@ it.each([400, 413, 500])('preserves the selected file after upload HTTP %s and a
 
   expect(screen.getByRole('alert').textContent).toBe(key(status === 400 ? 'invalidFile' : status === 413 ? 'tooLarge' : 'uploadFailed'))
   expect(screen.getByText(file.name)).toBeDefined()
+
+  const uploaded = { ...resume, id: 'uploaded', fileName: file.name, fileSize: file.size }
+  fetch.mockResolvedValueOnce(Response.json(uploaded, { status: 201 }))
+    .mockResolvedValueOnce(Response.json([resume, uploaded]))
+
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: key('add') }))
+
+  const uploads = fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
+  expect(uploads).toHaveLength(2)
+  for (const [url, options] of uploads) {
+    expect(new URL(String(url)).pathname).toBe('/resumes')
+    expect(options?.credentials).toBe('include')
+    const body = options?.body
+    expect(body).toBeInstanceOf(FormData)
+    expect((body as FormData).get('file')).toBe(file)
+  }
+  expect(screen.queryByRole('dialog')).toBeNull()
+  const table = await screen.findByRole('table')
+  expect(within(table).getByText(file.name)).toBeDefined()
+  expect(screen.queryByRole('alert')).toBeNull()
 })
 
 it.each(['upload', 'delete'])('guards duplicate %s and pending dismissal, and aborts on session replacement', async (operation) => {
@@ -362,7 +382,9 @@ it('discards an old list response after upload refresh starts', async () => {
 
 it('aborts a pending download on session replacement and never downloads its late response', async () => {
   const create = vi.fn(() => 'blob:late')
-  URL.createObjectURL = create
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = create
+  })
   const user = userEvent.setup()
   const { rerender } = render(<App />, { wrapper: BrowserRouter })
   const button = await screen.findByRole('button', { name: key('download').replace('{{name}}', resume.fileName) })
@@ -418,8 +440,10 @@ it('downloads authenticated binary content once and revokes the temporary URL', 
   const user = userEvent.setup()
   const create = vi.fn<(blob: Blob) => string>(() => 'blob:resume')
   const revoke = vi.fn()
-  URL.createObjectURL = create
-  URL.revokeObjectURL = revoke
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = create
+    static revokeObjectURL = revoke
+  })
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
   render(<App />, { wrapper: BrowserRouter })
   const button = await screen.findByRole('button', { name: key('download').replace('{{name}}', resume.fileName) })

@@ -13,17 +13,28 @@ afterEach(() => {
   cleanup()
 })
 
-it.each([false, true])('updates the selected language abbreviation in the sidebar (collapsed: %s)', async (collapsed) => {
+it('updates the selected language abbreviation across expanded and collapsed sidebar states', async () => {
   const user = userEvent.setup()
 
-  render(<LanguageSelector variant="sidebar" collapsed={collapsed} />)
+  const { rerender } = render(<LanguageSelector variant="sidebar" collapsed={false} />)
   const trigger = screen.getByRole('button', { name: i18n.t('common.languageSelector') })
 
   expect(within(trigger).getByText('PT')).toBeDefined()
+
+  rerender(<LanguageSelector variant="sidebar" collapsed />)
+
+  expect(within(trigger).getByText('PT')).toBeDefined()
+  expect(trigger.getAttribute('title')).toBe(i18n.t('common.languageSelector'))
 
   await user.click(trigger)
   await user.click(screen.getByRole('menuitemradio', { name: 'English' }))
 
   expect(within(trigger).getByText('EN')).toBeDefined()
   expect(within(trigger).queryByText('PT')).toBeNull()
+
+  rerender(<LanguageSelector variant="sidebar" collapsed={false} />)
+
+  expect(within(trigger).getByText('EN')).toBeDefined()
+  expect(within(trigger).queryByText('PT')).toBeNull()
+  expect(trigger.getAttribute('title')).toBeNull()
 })

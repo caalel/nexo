@@ -608,3 +608,51 @@ it('aborts an outstanding list request when the session ends and hides the respo
   expect(screen.queryByText(application.title)).toBeNull()
   expect(screen.queryByRole('table')).toBeNull()
 })
+
+it('clears the previous account list and filters and ignores its pending refresh after an account switch', async () => {
+  fetch.mockResolvedValueOnce(Response.json([application]))
+  const user = userEvent.setup()
+  const { rerender } = render(<App />, { wrapper: BrowserRouter })
+  await screen.findByRole('link', { name: application.title })
+  await user.type(screen.getByRole('searchbox', { name: i18n.t('applications.search') }), 'Backend')
+  await user.selectOptions(screen.getByRole('combobox', { name: i18n.t('applications.filterStatus') }), 'AWAITING_RESPONSE')
+  fetch.mockResolvedValueOnce(Response.json([]))
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.new') }))
+  fireEvent.change(screen.getByLabelText(i18n.t('applications.title')), { target: { value: 'Previous account draft' } })
+  let finishOld!: (response: Response) => void
+  fetch.mockResolvedValueOnce(Response.json({ ...application, id: 'created' }, { status: 201 }))
+    .mockReturnValueOnce(new Promise<Response>((resolve) => { finishOld = resolve }))
+
+  await user.click(screen.getByRole('button', { name: i18n.t('applications.save') }))
+
+  const oldRequest = fetch.mock.calls.filter(([url, options]) =>
+    new URL(String(url)).pathname === '/applications' && options?.method === 'GET')[1]
+  expect(oldRequest).toBeDefined()
+  expect(oldRequest[1]?.signal?.aborted).toBe(false)
+  let finishNew!: (response: Response) => void
+  fetch.mockReturnValueOnce(new Promise<Response>((resolve) => { finishNew = resolve }))
+  useSession.mockReturnValue({ data: { user: { id: 'new-user' }, session: { id: 'new-session' } }, isPending: false })
+
+  rerender(<App />)
+
+  expect(oldRequest[1]?.signal?.aborted).toBe(true)
+  expect(screen.queryByText(application.title)).toBeNull()
+  expect(screen.queryByRole('table')).toBeNull()
+  expect(screen.queryByRole('article', { name: i18n.t('applications.summary.total') })).toBeNull()
+  expect(window.location.pathname).toBe('/applications')
+
+  await act(async () => finishOld(Response.json([application, { ...application, id: 'created' }])))
+
+  expect(screen.queryByText(application.title)).toBeNull()
+  expect(screen.queryByRole('table')).toBeNull()
+
+  const next = { ...application, id: 'new-application', title: 'New account role', status: 'REJECTED' }
+  await act(async () => finishNew(Response.json([next])))
+
+  expect(screen.getByRole('link', { name: next.title })).toBeDefined()
+  expect(screen.queryByText(application.title)).toBeNull()
+  expect(screen.getByRole<HTMLInputElement>('searchbox', { name: i18n.t('applications.search') }).value).toBe('')
+  expect(screen.getByRole<HTMLSelectElement>('combobox', { name: i18n.t('applications.filterStatus') }).value).toBe('')
+  expect(within(screen.getByRole('article', { name: i18n.t('applications.summary.total') })).getByText('1')).toBeDefined()
+  expect(within(screen.getByRole('article', { name: i18n.t('applications.summary.closed') })).getByText('1')).toBeDefined()
+})

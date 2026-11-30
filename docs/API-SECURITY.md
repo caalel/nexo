@@ -47,6 +47,21 @@ Manual validation remains with the user: frontend session/login/logout, opportun
 
 Trusted-origin configuration and frontend-origin security remain operational responsibilities. Origin checking does not protect against script execution in a trusted frontend, stolen credentials or a non-browser caller holding a valid session. PDF structural screening and the existing file size limit are unchanged.
 
+## Dependency risk decisions
+
+Reviewed on 2026-11-30. The root npm override restricts `effect@3.22.1` to `@prisma/config`; Prisma, its client and its PostgreSQL adapter remain at 7.10.1. This addresses [GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw), a high-severity TemplateLiteral regex denial of service. Keep the override subject to successful Prisma configuration loading, client generation, schema validation, test-database migration commands, API tests and builds. Remove or revise it when an upstream Prisma release supplies a compatible fixed dependency, after checking the resolved tree and both full and production audits.
+
+The following development-tooling risks are temporarily accepted; neither package is overridden or upgraded:
+
+| Dependency and chain | Original severity | Exposure and decision |
+| --- | --- | --- |
+| `@nexo/api → @nestjs/cli@11.0.24 → glob@13.0.6` — [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4) | Moderate | Cancellation can leave filesystem traversal running. The CLI's identified calls copy configured assets synchronously without a signal; Nexo currently configures no assets, so that path returns early. No HTTP-controlled pattern or traversal was identified. |
+| `@nexo/api → @nestjs/cli@11.0.24 → glob@13.0.6 → minimatch@10.2.6` — [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) | Moderate | Adversarial patterns can amplify preprocessing CPU/memory at optimization level 2, which glob selects. The current empty asset configuration avoids this identified path; API inputs do not supply glob patterns. |
+
+Both risks remain present in the full dependency audit and absent from its production-only result. Transitiveness or development classification alone does not establish safety. No exploitable application path was identified, which is not a guarantee that none exists. Forced major updates or incompatible overrides could regress CLI build/watch, matching, exclusions and platform-specific paths; they are deferred rather than assumed compatible.
+
+Reassess when enabling assets/glob patterns or cancellation, accepting untrusted repository/configuration/directory inputs in CI, changing deployment tooling, receiving new reachability evidence, or obtaining a supported upstream fix. The npm audit metadata currently lists the glob cancellation issue below 13.0.7, while the linked GitHub advisory lists versions through 14.0.1; resolve this discrepancy before relying on an intermediate release. Minimatch requires its own compatible correction regardless. Do not run automatic forced audit fixes as a substitute for validating the dependency chain.
+
 ## Cycle 8.2.1 file inventory
 
 Created:
