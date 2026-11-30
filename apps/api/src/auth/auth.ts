@@ -15,7 +15,9 @@ export function getAuthOptions() {
   }
   const trustedOrigins = (process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? '').split(',').map((value) => value.trim());
   if (trustedOrigins.some((value) => {
-    if (!value || value.includes('*') || !URL.canParse(value)) return true;
+    if (!value || value.includes('*') || !URL.canParse(value)) {
+      return true;
+    }
     const url = new URL(value);
     return !['http:', 'https:'].includes(url.protocol) || value !== url.origin;
   })) {

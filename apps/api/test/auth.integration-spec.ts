@@ -40,7 +40,9 @@ describe('Authentication (PostgreSQL)', () => {
       .post('/api/auth/sign-up/email')
       .set('Origin', origin)
       .send({ name: 'Nexo Test', email, password });
-    if (response.body.user?.id) userIds.push(response.body.user.id);
+    if (response.body.user?.id) {
+      userIds.push(response.body.user.id);
+    }
     expect(response.status).toBe(200);
     const cookies = response.headers['set-cookie'] as unknown as string[];
     expect(cookies, 'Sign-up must return a Set-Cookie array').toBeInstanceOf(Array);
@@ -99,7 +101,9 @@ describe('Authentication (PostgreSQL)', () => {
     const response = await request(app.getHttpServer()).post('/api/auth/sign-up/email')
       .set('Origin', 'http://untrusted.example')
       .send({ name: 'Nexo Test', email: `blocked-${randomUUID()}@example.com`, password });
-    if (response.body.user?.id) userIds.push(response.body.user.id);
+    if (response.body.user?.id) {
+      userIds.push(response.body.user.id);
+    }
     expect(response.status).toBe(403);
   });
 

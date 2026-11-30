@@ -50,7 +50,9 @@ export async function prepareTestDatabase(environment) {
         await client.query(`CREATE DATABASE "${configuration.databaseName}"`);
         created = true;
       } catch (error) {
-        if (error.code !== '42P04') throw error;
+        if (error.code !== '42P04') {
+          throw error;
+        }
       }
     }
     return { ...configuration, created };

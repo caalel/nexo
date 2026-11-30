@@ -1,4 +1,4 @@
-export const MAX_RESUME_SIZE = 5242880
+export const MAX_RESUME_SIZE = 5_000_000
 
 export type ResumeFileError = 'required' | 'emptyFile' | 'multiple' | 'tooLarge'
 

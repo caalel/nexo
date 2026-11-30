@@ -14,7 +14,7 @@ describe('Resumes (PostgreSQL)', () => {
   let owner: { id: string; cookie: string };
   const userIds: string[] = [];
   const pdf = createPdf();
-  const maxSize = 5 * 1024 * 1024;
+  const maxSize = 5_000_000;
 
   async function register() {
     const response = await request(app.getHttpServer())
@@ -112,17 +112,26 @@ describe('Resumes (PostgreSQL)', () => {
       expect(await prisma.resume.count({ where: { userId: owner.id } })).toBe(count);
     });
 
-  it('accepts exactly 5 MiB, returns 413 above the limit, and never persists rejected uploads', async () => {
-    const maximum = createPdf(maxSize);
-    const { body } = await upload(maximum).expect(201);
-    const count = await prisma.resume.count({ where: { userId: owner.id } });
+  it('accepts valid PDFs immediately below and at 5 MB, and rejects one byte more without persistence', async () => {
+    for (const size of [maxSize - 1, maxSize]) {
+      const content = createPdf(size);
+      const { body } = await upload(content).expect(201);
+
+      expect(body.fileSize).toBe(size);
+      expect(Buffer.from((await prisma.resume.findUniqueOrThrow({ where: { id: body.id } })).content).equals(content)).toBe(true);
+    }
+
+    const query = {
+      where: { userId: owner.id },
+      orderBy: { id: 'asc' as const },
+      select: { id: true, fileName: true, fileSize: true, createdAt: true },
+    };
+    const before = await prisma.resume.findMany(query);
 
     const rejected = await upload(createPdf(maxSize + 1)).expect(413);
 
-    expect(body.fileSize).toBe(maxSize);
-    expect(Buffer.from((await prisma.resume.findUniqueOrThrow({ where: { id: body.id } })).content)).toEqual(maximum);
     expect(rejected.body).toMatchObject({ statusCode: 413, message: expect.any(String) });
-    expect(await prisma.resume.count({ where: { userId: owner.id } })).toBe(count);
+    expect(await prisma.resume.findMany(query)).toEqual(before);
   });
 
   it('lists only owned metadata newest first, breaks timestamp ties by descending ID and returns an empty array', async () => {
