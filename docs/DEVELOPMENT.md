@@ -14,7 +14,51 @@ Nest retains `deleteOutDir: true`: starting development cleans only `dist-dev`, 
 
 Restart any development process started before this configuration change to use the new output directory. An already running watcher keeps the old configuration until restarted and can still write to `dist`.
 
-Production consumers, including deployment builds and `db:check`, continue to use `dist`. The repository's Docker Compose configuration runs PostgreSQL only; it does not compile or run the API. There is no versioned API Dockerfile or CI/CD pipeline to update.
+Production consumers, including deployment builds and `db:check`, continue to use `dist`. The repository's Docker Compose configuration runs PostgreSQL only; it does not compile or run the API. The backend image is built separately with `apps/api/Dockerfile`; there is no CI/CD pipeline.
+
+## Backend container
+
+Build from the repository root:
+
+```sh
+docker build -f apps/api/Dockerfile -t nexo-api:local .
+```
+
+The multi-stage build uses Node 24 on Debian slim, pinned by version and image digest, and npm 11.21.1 as declared by the repository. Refresh these pins deliberately when upgrading the toolchain. Both dependency installations run from the repository root with its lockfile and `npm ci`, scoped to `@nexo/api`. Only the root and API manifests enter the image: omitting the web workspace prevents its dependencies from retaining frontend peers in the API dependency tree. The root lockfile remains shared and is not rewritten during image builds.
+
+Runtime installation uses `--omit=dev --omit=optional` with normal peer resolution. TypeScript remains installed because `@thallesp/nestjs-better-auth` declares it as a required peer, even though the application starts compiled JavaScript. Optional integrations such as Prisma CLI, React and Vitest are excluded. The omitted `pg-cloudflare` transport is unnecessary for the Node.js PostgreSQL driver used here. Neither `--legacy-peer-deps` nor manual dependency deletion is used.
+
+Dependency installation uses `--ignore-scripts`: the current production packages are published registry tarballs with their runtime artifacts and require no install-time lifecycle scripts. Reassess that assumption when changing dependencies. This command-local option does not suppress the separate API build command, whose existing `prebuild` generates Prisma Client inside Linux before Nest compiles it. Generation does not need a database connection or build-time secrets.
+
+The final stage contains Node, CA certificates/OpenSSL, API production dependencies, its package manifest and compiled JavaScript (including Prisma Client). It excludes source, tests, source maps, declarations, build caches, Prisma CLI and migrations. Files remain owned by root and the process runs as the unprivileged `node` user. Node starts directly as PID 1, allowing Nest's existing shutdown hooks to receive container stop signals.
+
+The lockfile resolves `cross-spawn` to 7.1.0, fixing GHSA-ghv9-86vm-4v8m in the Prisma tooling chain without changing other package versions. That tooling is excluded from the runtime image. Check the repository and production audit results separately; a clean production report does not imply that all development tooling advisories are resolved.
+
+Supply `DATABASE_URL`, `BETTER_AUTH_SECRET` (at least 32 characters), `BETTER_AUTH_URL` and `BETTER_AUTH_TRUSTED_ORIGINS` at runtime through the deployment environment or a secret manager. `PORT` defaults to `3000` and can be overridden. Publish the matching container port when external access is needed. The root `.dockerignore` allowlists build inputs and excludes local environment files, credentials, generated clients, dependencies and outputs. Never pass secrets as build arguments or copy a development `.env` into the image.
+
+The database must be reachable from the container: `localhost` refers to the container itself. Use the database service's network hostname. Building and running the image does not change the local watcher, npm scripts or existing Compose configuration.
+
+### Isolated startup validation
+
+Use a dedicated internal Docker network and a disposable PostgreSQL container, with no published database port, no bind mounts and a temporary data filesystem. For example (the credentials below are disposable smoke-test values):
+
+```sh
+docker network create --internal nexo-api-smoke
+docker run -d --name nexo-api-smoke-db --network nexo-api-smoke --tmpfs /var/lib/postgresql -e POSTGRES_DB=nexo_smoke -e POSTGRES_USER=smoke -e POSTGRES_PASSWORD=smoke postgres:18
+docker exec nexo-api-smoke-db pg_isready -U smoke -d nexo_smoke
+docker run -d --name nexo-api-smoke --network nexo-api-smoke --read-only --cap-drop=ALL --security-opt=no-new-privileges -e DATABASE_URL=postgresql://smoke:smoke@nexo-api-smoke-db:5432/nexo_smoke -e BETTER_AUTH_SECRET=isolated-smoke-secret-at-least-32-characters -e BETTER_AUTH_URL=http://localhost:3000 -e BETTER_AUTH_TRUSTED_ORIGINS=http://localhost:5173 nexo-api:local
+docker logs nexo-api-smoke
+docker exec nexo-api-smoke node --input-type=module -e "const r = await fetch('http://127.0.0.1:3000'); if (r.status !== 200 || await r.text() !== 'Hello World!') { process.exit(1); }"
+docker stop nexo-api-smoke nexo-api-smoke-db
+docker rm -v nexo-api-smoke nexo-api-smoke-db
+docker network rm nexo-api-smoke
+```
+
+Wait until PostgreSQL reports readiness before starting the API, and until Nest reports startup before the HTTP probe. These checks prove startup and HTTP availability against an empty isolated database; they do not validate business flows requiring tables. An empty database should remain empty after startup, demonstrating that the container does not apply migrations. Remove only the disposable resources created for validation.
+
+### Future migrations
+
+Migrations remain versioned under `apps/api/prisma/migrations` and available with `prisma.config.ts` in the `build` stage. A future deployment step can package these files with the lockfile-matched Prisma CLI in a dedicated migration image/job and explicitly run `prisma migrate deploy` before starting the API. The runtime image deliberately omits that tooling; its startup command never generates a client, changes the schema or runs migrations. Do not use `npx` to download a CLI dynamically in the running production container.
 
 ## Lint and control-flow braces
 
