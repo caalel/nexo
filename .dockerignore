@@ -1,4 +1,4 @@
-# Only backend build inputs and workspace manifests enter the build context.
+# Only API/web build inputs and workspace manifests enter the build context.
 **
 !package.json
 !package-lock.json
@@ -16,7 +16,21 @@ apps/api/*
 !apps/api/src/
 !apps/api/src/**
 
-# Never import local generated clients, tests, credentials or dependencies.
+!apps/web/
+apps/web/*
+!apps/web/package.json
+!apps/web/index.html
+!apps/web/tsconfig.json
+!apps/web/tsconfig.app.json
+!apps/web/tsconfig.node.json
+!apps/web/vite.config.ts
+!apps/web/nginx.conf
+!apps/web/public/
+!apps/web/public/**
+!apps/web/src/
+!apps/web/src/**
+
+# Never import local generated clients, API specs, credentials or dependencies.
 **/node_modules
 **/src/generated
 **/*.spec.ts

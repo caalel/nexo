@@ -1,4 +1,4 @@
-# API development and production output
+# Development and container images
 
 Run commands from the repository root using npm workspaces (`npm.cmd` on PowerShell when required).
 
@@ -59,6 +59,31 @@ Wait until PostgreSQL reports readiness before starting the API, and until Nest 
 ### Future migrations
 
 Migrations remain versioned under `apps/api/prisma/migrations` and available with `prisma.config.ts` in the `build` stage. A future deployment step can package these files with the lockfile-matched Prisma CLI in a dedicated migration image/job and explicitly run `prisma migrate deploy` before starting the API. The runtime image deliberately omits that tooling; its startup command never generates a client, changes the schema or runs migrations. Do not use `npx` to download a CLI dynamically in the running production container.
+
+## Frontend container
+
+Build from the repository root with the API URL that the user's browser will reach:
+
+```sh
+docker build -f apps/web/Dockerfile --build-arg VITE_API_URL=http://localhost:3000 -t nexo-web:local .
+docker run --rm --name nexo-web -p 127.0.0.1:8080:8080 --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges nexo-web:local
+```
+
+The build stage uses the same pinned Node 24 base and npm 11.21.1 as the backend, the root lockfile, and `npm ci --workspace @nexo/web --include-workspace-root=false --ignore-scripts`. Only the root and web manifests are copied before installation. Development dependencies and platform-specific optional packages remain available for the existing `tsc -b && vite build` command. Install-time scripts are disabled; the Linux build verifies that the installed tooling can compile the application without them.
+
+`VITE_API_URL` is required and must be an absolute HTTP(S) URL, matching the existing auth client contract. The Docker build fails when it is missing or invalid. Vite embeds it in the public JavaScript bundle at build time: changing `docker run -e VITE_API_URL=...` does not reconfigure an existing image. Rebuild the image to change the URL. Never supply secrets through `VITE_*` variables or build arguments. Local `.env` files remain excluded from the Docker context; the local Vite development workflow is unchanged.
+
+The final image uses Nginx 1.30.8 on Alpine, pinned by digest. It contains the compiled static files and Nginx configuration, with no Node.js, npm dependencies, source or tests. Nginx runs directly as PID 1 under its unprivileged `nginx` user on port 8080. Temporary paths and the PID file live under `/tmp`, allowing a read-only root filesystem when `/tmp` is mounted as tmpfs. Logs go to stdout/stderr; the inherited Nginx stop signal is SIGQUIT for graceful shutdown. Refresh the image pins deliberately when upgrading.
+
+`apps/web/nginx.conf` serves existing files and falls back to `index.html` for client-side routes, including direct visits to `/login`, `/dashboard` and `/applications/:id`. Missing files under Vite's `/assets/` directory return HTTP 404 rather than HTML. Nginx uses its MIME type mapping for JavaScript and CSS.
+
+The shared `.dockerignore` allowlists the build inputs for both apps and excludes environment files, credentials, local dependencies, outputs, generated Prisma Client and API specs. Web tests remain build inputs because the existing TypeScript configuration includes them and Tailwind scans their class strings; excluding them would change the current build output. Only `dist` enters the final web image. Each Dockerfile copies only its own workspace: adding web inputs to the shared context does not add the web manifest or dependencies to the API image. The existing Compose file still runs PostgreSQL only.
+
+### API communication and validation boundaries
+
+This image serves the SPA only. It does not proxy requests or discover the API container. A Docker-only hostname such as `api` is generally unavailable to the user's browser; use a browser-reachable `VITE_API_URL`. The existing frontend sends requests directly to that URL with credentials. API trusted origins, CORS, cookies, TLS and the final reverse-proxy/Compose topology must be configured together in cycle 9.3. No backend configuration is changed by this image.
+
+For isolated CLI validation, start the web image on a dedicated internal Docker network without published ports or backend access. Check `nginx -t`, GET/HEAD responses for `/` and nested routes, JavaScript/CSS content types, and HTTP 404 for a missing asset. Confirm that the generated bundle contains the supplied API URL and the final image excludes build inputs. These checks validate static serving and SPA fallback; they do not execute React or test authenticated flows. Visual inspection, responsiveness and browser flow validation remain manual user checks.
 
 ## Lint and control-flow braces
 
