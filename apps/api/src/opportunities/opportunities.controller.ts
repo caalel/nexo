@@ -1,4 +1,6 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { NoNulPipe } from '../common/no-nul.pipe.js';
+import { BusinessOriginGuard } from '../common/business-origin.guard.js';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { CreateOpportunityPipe, type CreateOpportunityInput } from './create-opportunity.pipe.js';
 import { OpportunitiesService } from './opportunities.service.js';
@@ -6,6 +8,7 @@ import { ArchiveOpportunityPipe, type ArchiveOpportunityInput } from './archive-
 import { UpdateOpportunityPipe, type UpdateOpportunityInput } from './update-opportunity.pipe.js';
 
 @Controller('opportunities')
+@UseGuards(BusinessOriginGuard)
 export class OpportunitiesController {
   constructor(private readonly opportunities: OpportunitiesService) {}
 
@@ -29,21 +32,21 @@ export class OpportunitiesController {
   @Patch(':id/archive')
   archive(
     @Session() session: UserSession,
-    @Param('id') id: string,
+    @Param('id', new NoNulPipe()) id: string,
     @Body(new ArchiveOpportunityPipe()) input: ArchiveOpportunityInput,
   ) {
     return this.opportunities.archive(session.user.id, id, input);
   }
 
   @Patch(':id/reopen')
-  reopen(@Session() session: UserSession, @Param('id') id: string) {
+  reopen(@Session() session: UserSession, @Param('id', new NoNulPipe()) id: string) {
     return this.opportunities.reopen(session.user.id, id);
   }
 
   @Patch(':id')
   update(
     @Session() session: UserSession,
-    @Param('id') id: string,
+    @Param('id', new NoNulPipe()) id: string,
     @Body(new UpdateOpportunityPipe()) input: UpdateOpportunityInput,
   ) {
     return this.opportunities.update(session.user.id, id, input);
@@ -51,7 +54,7 @@ export class OpportunitiesController {
 
   @Delete(':id')
   @HttpCode(204)
-  remove(@Session() session: UserSession, @Param('id') id: string) {
+  remove(@Session() session: UserSession, @Param('id', new NoNulPipe()) id: string) {
     return this.opportunities.remove(session.user.id, id);
   }
 }

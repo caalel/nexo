@@ -1,4 +1,5 @@
 import { BadRequestException, type PipeTransform } from '@nestjs/common';
+import { assertNoNul } from '../common/no-nul.pipe.js';
 
 export const APPLICATION_NOTE_MAX_LENGTH = 5000;
 
@@ -13,6 +14,8 @@ export class ApplicationNotePipe implements PipeTransform<unknown, ApplicationNo
     }
 
     const body = value as Record<string, unknown>;
+    assertNoNul(body.content);
+
     if (Object.keys(body).some((key) => key !== 'content')) {
       throw new BadRequestException('Only content is accepted');
     }

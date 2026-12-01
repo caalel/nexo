@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { deleteResume, downloadResume, listResumes, uploadResume } from './resumes-api'
-import { formatResumeSize } from './resume-format'
+import { formatResumeSize, validateResumeFiles } from './resume-format'
 
 const fetch = vi.fn<typeof globalThis.fetch>()
 const resume = { id: 'a/b', fileName: 'Currículo.pdf', fileSize: 3, createdAt: '2026-01-02T12:00:00Z' }
@@ -86,8 +86,20 @@ it.each([
   [1000000, 'pt-BR', '1 MB'],
   [12500, 'pt-BR', '12,5 KB'],
   [12500, 'en', '12.5 KB'],
-  [5242880, 'pt-BR', '5,24 MB'],
-  [5242880, 'en', '5.24 MB'],
+  [1_250_000, 'pt-BR', '1,25 MB'],
+  [1_250_000, 'en', '1.25 MB'],
+  [5_000_000, 'pt-BR', '5 MB'],
+  [5_000_000, 'en', '5 MB'],
 ] as const)('formats %s bytes in %s with decimal units', (bytes, language, expected) => {
   expect(formatResumeSize(bytes, language)).toBe(expected)
+})
+
+it.each([
+  [4_999_999, null],
+  [5_000_000, null],
+  [5_000_001, 'tooLarge'],
+] as const)('validates %s bytes against the decimal upload limit', (size, expected) => {
+  const file = new File([new Uint8Array(size)], 'Resume.pdf')
+
+  expect(validateResumeFiles([file])).toBe(expected)
 })

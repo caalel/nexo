@@ -1,6 +1,7 @@
 import { BadRequestException, PayloadTooLargeException, type PipeTransform } from '@nestjs/common';
+import { assertNoNul } from '../common/no-nul.pipe.js';
 
-export const MAX_RESUME_SIZE = 5 * 1024 * 1024;
+export const MAX_RESUME_SIZE = 5_000_000;
 
 interface UploadedPdfFile {
   originalname: string;
@@ -43,8 +44,10 @@ export class PdfFilePipe implements PipeTransform<UploadedPdfFile | undefined, C
       throw new BadRequestException('A non-empty PDF file is required');
     }
 
+    assertNoNul(file.originalname);
+
     if (file.buffer.length > MAX_RESUME_SIZE) {
-      throw new PayloadTooLargeException('Resume must not exceed 5 MiB');
+      throw new PayloadTooLargeException('Resume must not exceed 5 MB');
     }
 
     if (!hasPdfStructure(file.buffer)) {

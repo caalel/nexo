@@ -57,7 +57,7 @@ it.each(['required', 'emptyFile', 'multiple', 'tooLarge'] as const)('validates i
   if (error === 'required') {
     await user.click(screen.getByRole('button', { name: i18n.t('resumes.add') }))
   } else {
-    const files = error === 'multiple' ? [new File(['a'], 'A.pdf'), new File(['b'], 'B.pdf')] : [new File([new Uint8Array(error === 'emptyFile' ? 0 : 5242881)], 'CV.pdf')]
+    const files = error === 'multiple' ? [new File(['a'], 'A.pdf'), new File(['b'], 'B.pdf')] : [new File([new Uint8Array(error === 'emptyFile' ? 0 : 5_000_001)], 'CV.pdf')]
     fireEvent.drop(screen.getByRole('group'), { dataTransfer: { files } })
   }
 
@@ -86,7 +86,7 @@ it('accepts the exact limit, sends multipart once and ignores duplicate upload c
   const user = userEvent.setup()
   render(<Selection />)
   await user.click(screen.getByRole('button', { name: i18n.t('applicationResume.add') }))
-  fireEvent.drop(screen.getByRole('group'), { dataTransfer: { files: [new File([new Uint8Array(5242880)], 'Limit.bin')] } })
+  fireEvent.drop(screen.getByRole('group'), { dataTransfer: { files: [new File([new Uint8Array(5_000_000)], 'Limit.bin')] } })
   let finish!: (response: Response) => void
   fetch.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
   const button = screen.getByRole('button', { name: i18n.t('resumes.add') })
@@ -96,7 +96,7 @@ it('accepts the exact limit, sends multipart once and ignores duplicate upload c
   expect(calls).toHaveLength(1)
   expect(calls[0][1]?.headers).toBeUndefined()
   expect(calls[0][1]?.credentials).toBe('include')
-  expect(((calls[0][1]!.body as FormData).get('file') as File).size).toBe(5242880)
+  expect(((calls[0][1]!.body as FormData).get('file') as File).size).toBe(5_000_000)
 
   await act(async () => finish(Response.json(resume, { status: 201 })))
   expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe(resume.id)

@@ -1,10 +1,13 @@
-import { BadRequestException, Controller, Delete, Get, Header, HttpCode, Param, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Controller, Delete, Get, Header, HttpCode, Param, Post, Query, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { NoNulPipe } from '../common/no-nul.pipe.js';
+import { BusinessOriginGuard } from '../common/business-origin.guard.js';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { MAX_RESUME_SIZE, PdfFilePipe, type CreateResumeInput } from './pdf-file.pipe.js';
 import { ResumesService } from './resumes.service.js';
 
 @Controller('resumes')
+@UseGuards(BusinessOriginGuard)
 export class ResumesController {
   constructor(private readonly resumes: ResumesService) {}
 
@@ -32,14 +35,14 @@ export class ResumesController {
   }
 
   @Get(':id')
-  findOne(@Session() session: UserSession, @Param('id') id: string) {
+  findOne(@Session() session: UserSession, @Param('id', new NoNulPipe()) id: string) {
     return this.resumes.findOne(session.user.id, id);
   }
 
   @Get(':id/download')
   @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')
-  async download(@Session() session: UserSession, @Param('id') id: string) {
+  async download(@Session() session: UserSession, @Param('id', new NoNulPipe()) id: string) {
     const resume = await this.resumes.download(session.user.id, id);
     const content = Buffer.from(resume.content);
     // RFC 8187 keeps untrusted names out of the header syntax; strip control characters for clients.
@@ -58,7 +61,7 @@ export class ResumesController {
 
   @Delete(':id')
   @HttpCode(204)
-  remove(@Session() session: UserSession, @Param('id') id: string) {
+  remove(@Session() session: UserSession, @Param('id', new NoNulPipe()) id: string) {
     return this.resumes.remove(session.user.id, id);
   }
 }

@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'prisma/config';
 
 const envFile = new URL('../../.env', import.meta.url);
-if (existsSync(envFile)) loadEnvFile(fileURLToPath(envFile));
+if (existsSync(envFile)) {
+  loadEnvFile(fileURLToPath(envFile));
+}
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',

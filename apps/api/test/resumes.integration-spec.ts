@@ -14,7 +14,7 @@ describe('Resumes (PostgreSQL)', () => {
   let owner: { id: string; cookie: string };
   const userIds: string[] = [];
   const pdf = createPdf();
-  const maxSize = 5 * 1024 * 1024;
+  const maxSize = 5_000_000;
 
   async function register() {
     const response = await request(app.getHttpServer())
@@ -51,7 +51,7 @@ describe('Resumes (PostgreSQL)', () => {
   });
 
   function upload(content = pdf, filename = 'resume.pdf', cookie = owner.cookie) {
-    return request(app.getHttpServer()).post('/resumes').set('Cookie', cookie)
+    return request(app.getHttpServer()).post('/resumes').set('Origin', 'http://localhost:5173').set('Cookie', cookie)
       .attach('file', content, { filename, contentType: 'application/pdf' });
   }
 
@@ -74,7 +74,7 @@ describe('Resumes (PostgreSQL)', () => {
   });
 
   it('screens basic PDF structure using bytes rather than client MIME type or extension', async () => {
-    const response = await request(app.getHttpServer()).post('/resumes').set('Cookie', owner.cookie)
+    const response = await request(app.getHttpServer()).post('/resumes').set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie)
       .attach('file', pdf, { filename: 'original.txt', contentType: 'text/plain' }).expect(201);
 
     expect(response.body.fileName).toBe('original.txt');
@@ -93,10 +93,10 @@ describe('Resumes (PostgreSQL)', () => {
   it('rejects missing, multiple and unexpected file fields without persisting records', async () => {
     const count = await prisma.resume.count({ where: { userId: owner.id } });
 
-    await request(app.getHttpServer()).post('/resumes').set('Cookie', owner.cookie).expect(400);
-    await request(app.getHttpServer()).post('/resumes').set('Cookie', owner.cookie)
+    await request(app.getHttpServer()).post('/resumes').set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).expect(400);
+    await request(app.getHttpServer()).post('/resumes').set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie)
       .attach('file', pdf, 'one.pdf').attach('file', pdf, 'two.pdf').expect(400);
-    await request(app.getHttpServer()).post('/resumes').set('Cookie', owner.cookie)
+    await request(app.getHttpServer()).post('/resumes').set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie)
       .attach('other', pdf, 'resume.pdf').expect(400);
 
     expect(await prisma.resume.count({ where: { userId: owner.id } })).toBe(count);
@@ -112,17 +112,26 @@ describe('Resumes (PostgreSQL)', () => {
       expect(await prisma.resume.count({ where: { userId: owner.id } })).toBe(count);
     });
 
-  it('accepts exactly 5 MiB, returns 413 above the limit, and never persists rejected uploads', async () => {
-    const maximum = createPdf(maxSize);
-    const { body } = await upload(maximum).expect(201);
-    const count = await prisma.resume.count({ where: { userId: owner.id } });
+  it('accepts valid PDFs immediately below and at 5 MB, and rejects one byte more without persistence', async () => {
+    for (const size of [maxSize - 1, maxSize]) {
+      const content = createPdf(size);
+      const { body } = await upload(content).expect(201);
+
+      expect(body.fileSize).toBe(size);
+      expect(Buffer.from((await prisma.resume.findUniqueOrThrow({ where: { id: body.id } })).content).equals(content)).toBe(true);
+    }
+
+    const query = {
+      where: { userId: owner.id },
+      orderBy: { id: 'asc' as const },
+      select: { id: true, fileName: true, fileSize: true, createdAt: true },
+    };
+    const before = await prisma.resume.findMany(query);
 
     const rejected = await upload(createPdf(maxSize + 1)).expect(413);
 
-    expect(body.fileSize).toBe(maxSize);
-    expect(Buffer.from((await prisma.resume.findUniqueOrThrow({ where: { id: body.id } })).content)).toEqual(maximum);
     expect(rejected.body).toMatchObject({ statusCode: 413, message: expect.any(String) });
-    expect(await prisma.resume.count({ where: { userId: owner.id } })).toBe(count);
+    expect(await prisma.resume.findMany(query)).toEqual(before);
   });
 
   it('lists only owned metadata newest first, breaks timestamp ties by descending ID and returns an empty array', async () => {
@@ -190,15 +199,15 @@ describe('Resumes (PostgreSQL)', () => {
   it('permanently deletes a resume and returns 404 on repeated deletion', async () => {
     const { body } = await upload().expect(201);
 
-    const deleted = await request(app.getHttpServer()).delete(`/resumes/${body.id}`).set('Cookie', owner.cookie).expect(204);
+    const deleted = await request(app.getHttpServer()).delete(`/resumes/${body.id}`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).expect(204);
 
     expect(deleted.text).toBe('');
     expect(await prisma.resume.findUnique({ where: { id: body.id } })).toBeNull();
-    await request(app.getHttpServer()).delete(`/resumes/${body.id}`).set('Cookie', owner.cookie).expect(404);
+    await request(app.getHttpServer()).delete(`/resumes/${body.id}`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).expect(404);
   });
 
   it('rejects multipart text fields and unsupported query parameters', async () => {
-    await request(app.getHttpServer()).post('/resumes').set('Cookie', owner.cookie)
+    await request(app.getHttpServer()).post('/resumes').set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie)
       .field('userId', 'another-owner').attach('file', pdf, 'resume.pdf').expect(400);
     await request(app.getHttpServer()).get('/resumes?userId=another-owner').set('Cookie', owner.cookie).expect(400);
   });
@@ -209,7 +218,7 @@ describe('Resumes (PostgreSQL)', () => {
 
     for (const id of [randomUUID(), body.id]) {
       for (const [method, suffix] of [['get', ''], ['get', '/download'], ['delete', '']] as const) {
-        await request(app.getHttpServer())[method](`/resumes/${id}${suffix}`).set('Cookie', owner.cookie).expect(404);
+        await request(app.getHttpServer())[method](`/resumes/${id}${suffix}`).set('Origin', 'http://localhost:5173').set('Cookie', owner.cookie).expect(404);
       }
     }
 
@@ -218,7 +227,7 @@ describe('Resumes (PostgreSQL)', () => {
 
   it.each([['post', ''], ['get', ''], ['get', '/missing'], ['get', '/missing/download'], ['delete', '/missing']] as const)
     ('requires authentication for %s /resumes%s', async (method, suffix) => {
-      await request(app.getHttpServer())[method](`/resumes${suffix}`).expect(401);
+      await request(app.getHttpServer())[method](`/resumes${suffix}`).set('Origin', 'http://localhost:5173').expect(401);
     });
 
   it('deletes owned resumes through the database foreign key when their user is deleted', async () => {

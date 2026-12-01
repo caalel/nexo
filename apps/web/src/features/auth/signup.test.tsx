@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -89,10 +89,17 @@ it.each([
     confirmation: 'a'.repeat(129),
     field: 'password',
   },
-] as const)('rejects invalid password data: $reason', async ({ password, confirmation, field }) => {
+] as const)('rejects invalid password data: $reason', async ({ reason, password, confirmation, field }) => {
   const user = userEvent.setup()
   render(<SignUp />, { wrapper: MemoryRouter })
-  await fillForm(user, password, confirmation)
+
+  if (reason === 'too long') {
+    await fillForm(user)
+    fireEvent.change(screen.getByLabelText(i18n.t('signup.password'), { exact: true }), { target: { value: password } })
+    fireEvent.change(screen.getByLabelText(i18n.t('signup.confirmPassword'), { exact: true }), { target: { value: confirmation } })
+  } else {
+    await fillForm(user, password, confirmation)
+  }
 
   await user.click(screen.getByRole('button', { name: i18n.t('signup.submit') }))
 
@@ -262,9 +269,27 @@ it('supports language selection by keyboard, Escape and closing the menu outside
 
   expect(screen.getByRole('menuitemradio', { checked: true })).toBe(document.activeElement)
 
+  await user.keyboard('{End}')
+
+  expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: 'English' }))
+
+  await user.keyboard('{Home}')
+
+  expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { checked: true }))
+
+  await user.keyboard('{ArrowUp}')
+
+  expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: 'English' }))
+
+  await user.keyboard('{ArrowDown}')
+
+  expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { checked: true }))
+
   await user.keyboard('{ArrowDown}{Enter}')
 
   expect(document.documentElement.lang).toBe('en')
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(document.activeElement).toBe(trigger)
 
   await user.click(screen.getByRole('button', { name: i18n.t('common.languageSelector') }))
   await user.keyboard('{Escape}')

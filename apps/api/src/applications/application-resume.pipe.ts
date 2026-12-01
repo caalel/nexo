@@ -1,10 +1,13 @@
 import { BadRequestException, type PipeTransform } from '@nestjs/common';
+import { assertNoNul } from '../common/no-nul.pipe.js';
 
 export interface ApplicationResumeInput {
   resumeId: string | null;
 }
 
 export function parseResumeId(value: unknown): string | null {
+  assertNoNul(value);
+
   if (value === null) {
     return null;
   }

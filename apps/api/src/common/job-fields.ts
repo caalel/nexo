@@ -1,6 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
+import { assertNoNul } from './no-nul.pipe.js';
 
 export function parseTitle(value: unknown): string {
+  assertNoNul(value);
+
   const title = typeof value === 'string' ? value.trim() : null;
   if (!title || title.length > 200) {
     throw new BadRequestException('title must be a non-empty string with at most 200 characters');
@@ -10,6 +13,8 @@ export function parseTitle(value: unknown): string {
 }
 
 export function parseCompany(value: unknown): string | null {
+  assertNoNul(value);
+
   if (value !== undefined && value !== null && typeof value !== 'string') {
     throw new BadRequestException('company must be a string or null');
   }
@@ -23,6 +28,8 @@ export function parseCompany(value: unknown): string | null {
 }
 
 export function parseUrl(value: unknown): string | null {
+  assertNoNul(value);
+
   if (value !== undefined && value !== null && typeof value !== 'string') {
     throw new BadRequestException('url must be a string or null');
   }

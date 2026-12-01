@@ -156,20 +156,29 @@ it('opens, cancels and restores focus; selects, removes and replaces a file with
   expect(fetch).toHaveBeenCalledTimes(1)
 })
 
-it.each(['required', 'emptyFile', 'multiple', 'tooLarge'] as const)('validates %s before uploading', async (error) => {
+it.each(['pt-BR', 'en'].flatMap((language) =>
+  (['required', 'emptyFile', 'multiple', 'tooLarge'] as const).map((error) => ({ language, error })),
+))('validates $error before uploading in $language', async ({ language, error }) => {
+  await i18n.changeLanguage(language)
   await openUpload()
   if (error === 'emptyFile') { select([new File([], 'Empty.pdf')]) }
   if (error === 'multiple') { select([file, file]) }
-  if (error === 'tooLarge') { select([new File([new Uint8Array(5242881)], 'Big.pdf')]) }
+  if (error === 'tooLarge') { select([new File([new Uint8Array(5_000_001)], 'Big.pdf')]) }
   if (error === 'required') { fireEvent.submit(screen.getByRole('form', { name: key('add') })) }
 
   expect(screen.getByRole('alert').textContent).toBe(key(error))
+  if (error === 'tooLarge') {
+    expect(screen.getByRole('alert').textContent).toBe(language === 'en'
+      ? 'The file exceeds the 5 MB limit.'
+      : 'O arquivo excede o limite de 5 MB.')
+    expect(screen.getByText(key('hint')).textContent).toBe(language === 'en' ? 'PDF · Up to 5 MB' : 'PDF · Até 5 MB')
+  }
   expect(fetch).toHaveBeenCalledTimes(1)
 })
 
-it('accepts the inclusive limit through drop and sends one multipart file only after confirmation', async () => {
+it.each([4_999_999, 5_000_000])('accepts %s bytes through drop and sends one multipart file only after confirmation', async (size) => {
   const user = await openUpload()
-  const boundary = new File([new Uint8Array(5242880)], 'Boundary.bin', { type: 'application/octet-stream' })
+  const boundary = new File([new Uint8Array(size)], 'Boundary.bin', { type: 'application/octet-stream' })
   fireEvent.drop(screen.getByRole('group', { name: key('drop') }), { dataTransfer: { files: [boundary] } })
   expect(fetch).toHaveBeenCalledTimes(1)
   fetch.mockResolvedValueOnce(Response.json(resume, { status: 201 })).mockResolvedValueOnce(Response.json([resume]))
@@ -183,7 +192,7 @@ it('accepts the inclusive limit through drop and sends one multipart file only a
   const fields: string[] = []
   body.forEach((_value, name) => { fields.push(name) })
   expect(fields).toEqual(['file'])
-  expect((body.get('file') as File).size).toBe(5242880)
+  expect((body.get('file') as File).size).toBe(size)
   expect(screen.queryByRole('dialog')).toBeNull()
   await screen.findByRole('table')
   expect(screen.getByText(i18n.t('resumes.count', { count: 1 }))).toBeDefined()
@@ -197,6 +206,26 @@ it.each([400, 413, 500])('preserves the selected file after upload HTTP %s and a
 
   expect(screen.getByRole('alert').textContent).toBe(key(status === 400 ? 'invalidFile' : status === 413 ? 'tooLarge' : 'uploadFailed'))
   expect(screen.getByText(file.name)).toBeDefined()
+
+  const uploaded = { ...resume, id: 'uploaded', fileName: file.name, fileSize: file.size }
+  fetch.mockResolvedValueOnce(Response.json(uploaded, { status: 201 }))
+    .mockResolvedValueOnce(Response.json([resume, uploaded]))
+
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: key('add') }))
+
+  const uploads = fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
+  expect(uploads).toHaveLength(2)
+  for (const [url, options] of uploads) {
+    expect(new URL(String(url)).pathname).toBe('/resumes')
+    expect(options?.credentials).toBe('include')
+    const body = options?.body
+    expect(body).toBeInstanceOf(FormData)
+    expect((body as FormData).get('file')).toBe(file)
+  }
+  expect(screen.queryByRole('dialog')).toBeNull()
+  const table = await screen.findByRole('table')
+  expect(within(table).getByText(file.name)).toBeDefined()
+  expect(screen.queryByRole('alert')).toBeNull()
 })
 
 it.each(['upload', 'delete'])('guards duplicate %s and pending dismissal, and aborts on session replacement', async (operation) => {
@@ -310,7 +339,7 @@ it('preserves the draft on a network error, then retries upload and refreshes', 
 
 it.each(['multiple', 'emptyFile', 'tooLarge'] as const)('validates dropped files: %s', async (error) => {
   await openUpload()
-  const files = error === 'multiple' ? [file, file] : error === 'emptyFile' ? [new File([], 'Empty.pdf')] : [new File([new Uint8Array(5242881)], 'Big.pdf')]
+  const files = error === 'multiple' ? [file, file] : error === 'emptyFile' ? [new File([], 'Empty.pdf')] : [new File([new Uint8Array(5_000_001)], 'Big.pdf')]
   fireEvent.drop(screen.getByRole('group', { name: key('drop') }), { dataTransfer: { files } })
 
   expect(screen.getByRole('alert').textContent).toBe(key(error))
@@ -353,7 +382,9 @@ it('discards an old list response after upload refresh starts', async () => {
 
 it('aborts a pending download on session replacement and never downloads its late response', async () => {
   const create = vi.fn(() => 'blob:late')
-  URL.createObjectURL = create
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = create
+  })
   const user = userEvent.setup()
   const { rerender } = render(<App />, { wrapper: BrowserRouter })
   const button = await screen.findByRole('button', { name: key('download').replace('{{name}}', resume.fileName) })
@@ -409,8 +440,10 @@ it('downloads authenticated binary content once and revokes the temporary URL', 
   const user = userEvent.setup()
   const create = vi.fn<(blob: Blob) => string>(() => 'blob:resume')
   const revoke = vi.fn()
-  URL.createObjectURL = create
-  URL.revokeObjectURL = revoke
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = create
+    static revokeObjectURL = revoke
+  })
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
   render(<App />, { wrapper: BrowserRouter })
   const button = await screen.findByRole('button', { name: key('download').replace('{{name}}', resume.fileName) })
