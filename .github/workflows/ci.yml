@@ -67,3 +67,29 @@ jobs:
       - run: npm ci
       - run: touch .env
       - run: npm run test:integration --workspace @nexo/api
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_DISABLE_ENV_FILE: 1
+      PRODUCTION_POSTGRES_DB: nexo_ci
+      PRODUCTION_POSTGRES_USER: nexo_ci
+      PRODUCTION_POSTGRES_PASSWORD: nexo_ci_disposable_password
+      PRODUCTION_AUTH_SECRET: nexo_ci_disposable_auth_secret_at_least_32_characters
+      PRODUCTION_HTTP_PORT: 8080
+      PRODUCTION_ORIGIN: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build production images
+        run: docker compose -p nexo-ci -f compose.production.yaml build migrations api web
+      - name: Start and wait for production services
+        run: docker compose -p nexo-ci -f compose.production.yaml up -d --no-build --wait --wait-timeout 180
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose -p nexo-ci -f compose.production.yaml logs --no-color
+      - name: Remove validation resources
+        if: always()
+        run: docker compose -p nexo-ci -f compose.production.yaml down --volumes --remove-orphans

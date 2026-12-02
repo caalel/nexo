@@ -18,7 +18,7 @@ Production consumers, including deployment builds and `db:check`, continue to us
 
 ## Continuous integration
 
-GitHub Actions runs `.github/workflows/ci.yml` for pull requests targeting `main` and pushes to `main`. Independent Ubuntu jobs run lint, type checking, unit tests and builds, and API integration tests against PostgreSQL 18. The integration job uses disposable credentials and the existing test database preparation and migration hook. Obsolete pull request runs are cancelled; main branch runs remain independent. The workflow uses Node 24, npm 11.21.1 and the root lockfile for installation and npm caching.
+GitHub Actions runs `.github/workflows/ci.yml` for pull requests targeting `main` and pushes to `main`. Independent Ubuntu jobs run lint, type checking, unit tests and builds, API integration tests against PostgreSQL 18, and production Compose image builds and startup validation. The integration job uses disposable credentials and the existing test database preparation and migration hook. The Docker job uses separate disposable credentials, waits for migrations and healthchecks, reports logs on failure, and removes its containers, networks and volumes. Obsolete pull request runs are cancelled; main branch runs remain independent. The workflow uses Node 24, npm 11.21.1 and the root lockfile for installation and npm caching.
 
 ## Backend container
 
