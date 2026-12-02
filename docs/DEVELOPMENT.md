@@ -70,9 +70,21 @@ docker compose --env-file .env.production -f compose.production.yaml build web
 docker compose --env-file .env.production -f compose.production.yaml up -d --wait
 ```
 
-On PowerShell, use `Copy-Item .env.production.example .env.production`. The environment file is ignored by Git. Replace both credential placeholders; use a random auth secret of at least 32 characters. Database user, password and database name are interpolated into a PostgreSQL URL: use URL-safe values (alphanumeric credentials are recommended for this local setup). Do not copy development credentials or use these example values on a public deployment. Final production environment and secret management are deferred to cycle 9.4.
+On PowerShell, use `Copy-Item .env.production.example .env.production`. Fill the empty `PRODUCTION_POSTGRES_PASSWORD` and `PRODUCTION_AUTH_SECRET` fields with independently generated credentials. Run the following command twice and use a different output for each field:
+
+```sh
+node -p "require('node:crypto').randomBytes(32).toString('hex')"
+```
+
+Each output contains 32 random bytes represented by 64 alphanumeric hexadecimal characters, exceeding Better Auth's existing minimum of 32 characters. Use simple alphanumeric database/user names (underscores are also suitable) and an alphanumeric password: Compose interpolates them directly into `DATABASE_URL` without URL encoding. Avoid reserved characters such as `@`, `:`, `/`, `?`, `#`, `%` and `$` in these database values. This is configuration guidance, not a new custom validation rule. Never reuse development credentials or pass credentials as build arguments.
+
+The real `.env.production` is ignored by Git, and `.dockerignore` excludes `.env` and `.env.*` files at every depth, including examples, from image builds. Only the example files are versioned. Compose injects the selected values at runtime; the frontend image needs no environment credentials. Keep the existing Compose and backend validation behavior: Compose rejects missing/empty required values, and Better Auth validates its secret, URL and explicit trusted origins. `docker compose ... config --quiet` checks Compose configuration without printing its resolved credentials; it does not check database connectivity or enforce an alphanumeric password.
+
+PostgreSQL initialization credentials apply to an empty volume. Editing the environment file does not rotate the password in an existing database; keep both consistent without deleting persistent data.
 
 `PRODUCTION_HTTP_PORT` defaults to `8080`; `PRODUCTION_ORIGIN` must be the exact browser-facing HTTP(S) origin, including its port, for example `http://localhost:8080`. Use that hostname consistently when testing cookies. The origin configures both `BETTER_AUTH_URL` and its explicit trusted origin; it is runtime API configuration, never an image build argument. The local topology terminates HTTP at Nginx and binds to host loopback. TLS and external hosting are outside this cycle.
+
+Configure the origin and host port together: for `PRODUCTION_HTTP_PORT=8081`, use `PRODUCTION_ORIGIN=http://localhost:8081`. Use HTTP for this local topology and do not add a path or trailing slash to the origin. Their correspondence is a manual configuration responsibility; no custom cross-variable validator is added.
 
 Only Nginx publishes a host port. It joins a dedicated edge network for host access and the internal production network for proxying. API port 3000 and PostgreSQL port 5432 remain only on the internal Docker network, with no host bindings. The two application containers and migration job retain their Dockerfile non-root users, read-only root filesystems, writable `/tmp` tmpfs, dropped capabilities and `no-new-privileges`. PostgreSQL retains its standard image startup and persistent volume at `/var/lib/postgresql` for PostgreSQL 18. The development volume is untouched.
 
