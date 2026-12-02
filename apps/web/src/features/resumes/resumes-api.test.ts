@@ -7,6 +7,7 @@ const resume = { id: 'a/b', fileName: 'Currículo.pdf', fileSize: 3, createdAt: 
 const revoke = vi.fn()
 
 beforeEach(() => {
+  vi.stubEnv('VITE_API_URL', 'http://localhost:3000')
   fetch.mockReset()
   revoke.mockReset()
   vi.stubGlobal('fetch', fetch)
@@ -17,7 +18,7 @@ beforeEach(() => {
   })
 })
 
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 
 it.each([
   [null, 'Currículo.pdf'],

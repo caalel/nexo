@@ -14,7 +14,7 @@ Nest retains `deleteOutDir: true`: starting development cleans only `dist-dev`, 
 
 Restart any development process started before this configuration change to use the new output directory. An already running watcher keeps the old configuration until restarted and can still write to `dist`.
 
-Production consumers, including deployment builds and `db:check`, continue to use `dist`. The repository's Docker Compose configuration runs PostgreSQL only; it does not compile or run the API. The backend image is built separately with `apps/api/Dockerfile`; there is no CI/CD pipeline.
+Production consumers, including deployment builds and `db:check`, continue to use `dist`. The development `compose.yaml` runs PostgreSQL only. The separate `compose.production.yaml` builds and integrates the existing API and web Dockerfiles with PostgreSQL and a migration job; there is no CI/CD pipeline.
 
 ## Backend container
 
@@ -56,34 +56,106 @@ docker network rm nexo-api-smoke
 
 Wait until PostgreSQL reports readiness before starting the API, and until Nest reports startup before the HTTP probe. These checks prove startup and HTTP availability against an empty isolated database; they do not validate business flows requiring tables. An empty database should remain empty after startup, demonstrating that the container does not apply migrations. Remove only the disposable resources created for validation.
 
-### Future migrations
+## Local production Compose
 
-Migrations remain versioned under `apps/api/prisma/migrations` and available with `prisma.config.ts` in the `build` stage. A future deployment step can package these files with the lockfile-matched Prisma CLI in a dedicated migration image/job and explicitly run `prisma migrate deploy` before starting the API. The runtime image deliberately omits that tooling; its startup command never generates a client, changes the schema or runs migrations. Do not use `npx` to download a CLI dynamically in the running production container.
-
-## Frontend container
-
-Build from the repository root with the API URL that the user's browser will reach:
+Keep development running with its existing `.env`, `compose.yaml`, `npm run dev:api` and `npm run dev:web`. Do not merge the production Compose file with the development file. Production uses a separate project (`nexo-production`), an internal network, a project-scoped `production_postgres_data` volume, and `PRODUCTION_*` variables that cannot accidentally reuse the development database variables.
 
 ```sh
-docker build -f apps/web/Dockerfile --build-arg VITE_API_URL=http://localhost:3000 -t nexo-web:local .
-docker run --rm --name nexo-web -p 127.0.0.1:8080:8080 --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges nexo-web:local
+cp .env.production.example .env.production
+# Edit .env.production with disposable local credentials and the intended public origin.
+docker compose --env-file .env.production -f compose.production.yaml config --quiet
+docker compose --env-file .env.production -f compose.production.yaml build migrations
+docker compose --env-file .env.production -f compose.production.yaml build api
+docker compose --env-file .env.production -f compose.production.yaml build web
+docker compose --env-file .env.production -f compose.production.yaml up -d --wait
 ```
 
-The build stage uses the same pinned Node 24 base and npm 11.21.1 as the backend, the root lockfile, and `npm ci --workspace @nexo/web --include-workspace-root=false --ignore-scripts`. Only the root and web manifests are copied before installation. Development dependencies and platform-specific optional packages remain available for the existing `tsc -b && vite build` command. Install-time scripts are disabled; the Linux build verifies that the installed tooling can compile the application without them.
+On PowerShell, use `Copy-Item .env.production.example .env.production`. The environment file is ignored by Git. Replace both credential placeholders; use a random auth secret of at least 32 characters. Database user, password and database name are interpolated into a PostgreSQL URL: use URL-safe values (alphanumeric credentials are recommended for this local setup). Do not copy development credentials or use these example values on a public deployment. Final production environment and secret management are deferred to cycle 9.4.
 
-`VITE_API_URL` is required and must be an absolute HTTP(S) URL, matching the existing auth client contract. The Docker build fails when it is missing or invalid. Vite embeds it in the public JavaScript bundle at build time: changing `docker run -e VITE_API_URL=...` does not reconfigure an existing image. Rebuild the image to change the URL. Never supply secrets through `VITE_*` variables or build arguments. Local `.env` files remain excluded from the Docker context; the local Vite development workflow is unchanged.
+`PRODUCTION_HTTP_PORT` defaults to `8080`; `PRODUCTION_ORIGIN` must be the exact browser-facing HTTP(S) origin, including its port, for example `http://localhost:8080`. Use that hostname consistently when testing cookies. The origin configures both `BETTER_AUTH_URL` and its explicit trusted origin; it is runtime API configuration, never an image build argument. The local topology terminates HTTP at Nginx and binds to host loopback. TLS and external hosting are outside this cycle.
 
-The final image uses Nginx 1.30.8 on Alpine, pinned by digest. It contains the compiled static files and Nginx configuration, with no Node.js, npm dependencies, source or tests. Nginx runs directly as PID 1 under its unprivileged `nginx` user on port 8080. Temporary paths and the PID file live under `/tmp`, allowing a read-only root filesystem when `/tmp` is mounted as tmpfs. Logs go to stdout/stderr; the inherited Nginx stop signal is SIGQUIT for graceful shutdown. Refresh the image pins deliberately when upgrading.
+Only Nginx publishes a host port. It joins a dedicated edge network for host access and the internal production network for proxying. API port 3000 and PostgreSQL port 5432 remain only on the internal Docker network, with no host bindings. The two application containers and migration job retain their Dockerfile non-root users, read-only root filesystems, writable `/tmp` tmpfs, dropped capabilities and `no-new-privileges`. PostgreSQL retains its standard image startup and persistent volume at `/var/lib/postgresql` for PostgreSQL 18. The development volume is untouched.
 
-`apps/web/nginx.conf` serves existing files and falls back to `index.html` for client-side routes, including direct visits to `/login`, `/dashboard` and `/applications/:id`. Missing files under Vite's `/assets/` directory return HTTP 404 rather than HTML. Nginx uses its MIME type mapping for JavaScript and CSS.
+Startup waits for PostgreSQL readiness, then successful migrations, then the API HTTP healthcheck before starting Nginx. API health uses the existing public root endpoint; it checks HTTP availability, not full database readiness after startup. Nginx health checks static serving. Dependency conditions gate startup, not continuous recovery.
 
-The shared `.dockerignore` allowlists the build inputs for both apps and excludes environment files, credentials, local dependencies, outputs, generated Prisma Client and API specs. Web tests remain build inputs because the existing TypeScript configuration includes them and Tailwind scans their class strings; excluding them would change the current build output. Only `dist` enters the final web image. Each Dockerfile copies only its own workspace: adding web inputs to the shared context does not add the web manifest or dependencies to the API image. The existing Compose file still runs PostgreSQL only.
+PostgreSQL, API and web use `restart: unless-stopped`; the migration job retains `restart: "no"`. Docker restarts an exited long-running service unless it was explicitly stopped. An unhealthy healthcheck alone does not trigger a restart. Restart policies do not rerun Compose dependency checks or the migration job during an engine-managed restart, so the initial startup order remains a Compose responsibility. Stop services explicitly before maintenance.
 
-### API communication and validation boundaries
+Inspect services and logs when a dependency fails:
 
-This image serves the SPA only. It does not proxy requests or discover the API container. A Docker-only hostname such as `api` is generally unavailable to the user's browser; use a browser-reachable `VITE_API_URL`. The existing frontend sends requests directly to that URL with credentials. API trusted origins, CORS, cookies, TLS and the final reverse-proxy/Compose topology must be configured together in cycle 9.3. No backend configuration is changed by this image.
+```sh
+docker compose --env-file .env.production -f compose.production.yaml ps -a
+docker compose --env-file .env.production -f compose.production.yaml logs migrations api web
+docker compose --env-file .env.production -f compose.production.yaml exec web nginx -t
+docker compose --env-file .env.production -f compose.production.yaml stop
+docker compose --env-file .env.production -f compose.production.yaml start --wait
+```
 
-For isolated CLI validation, start the web image on a dedicated internal Docker network without published ports or backend access. Check `nginx -t`, GET/HEAD responses for `/` and nested routes, JavaScript/CSS content types, and HTTP 404 for a missing asset. Confirm that the generated bundle contains the supplied API URL and the final image excludes build inputs. These checks validate static serving and SPA fallback; they do not execute React or test authenticated flows. Visual inspection, responsiveness and browser flow validation remain manual user checks.
+Stopping or running `down` preserves database data. `down --volumes` destroys this project's database and must only be used deliberately for disposable validation. For an independent test stack, add `-p nexo-production-smoke` to **every** command and choose an unused host port. Never reuse the development project name or attach its volume.
+
+### Migrations
+
+The API Dockerfile's dedicated `migrations` target inherits the build stage with the exact Prisma CLI and dependencies installed by root-lockfile `npm ci`. It includes Prisma configuration, schema and historical migrations and runs the installed CLI directly with `prisma migrate deploy`; no startup package download, `npx`, `db push` or CLI in the final API image is needed. It runs as `node`, with its cache/home under writable `/tmp`.
+
+The one-shot Compose service runs after PostgreSQL becomes healthy, before the API starts, including for a completely empty database. A failed migration prevents API startup. Subsequent deployments apply only pending migrations. After building a new release, explicitly run the job again before recreating the application services:
+
+```sh
+docker compose --env-file .env.production -f compose.production.yaml run --rm migrations
+docker compose --env-file .env.production -f compose.production.yaml up -d --wait
+```
+
+Run only one migration/deployment operation at a time. Backups, release coordination and migration recovery procedures belong to the later deployment work. The API runtime startup continues to run only compiled application code.
+
+## Frontend container and reverse proxy
+
+Build from the repository root without API build arguments:
+
+```sh
+docker build -f apps/web/Dockerfile -t nexo-web:local .
+```
+
+The web image uses the existing pinned Node/npm build toolchain and root lockfile. Only compiled static files and configuration enter the final pinned Nginx Alpine image. Nginx runs directly as the unprivileged `nginx` user on port 8080; temporary files and PID live under `/tmp`, logs go to stdout/stderr, and SIGQUIT provides graceful shutdown. The shared `.dockerignore` continues to exclude local environments, credentials, dependencies and generated outputs.
+
+### Routing and portable images
+
+Without `VITE_API_URL`, the business HTTP clients resolve requests against the current browser origin under `/api`. Better Auth receives an **absolute** origin computed at runtime from `globalThis.location.origin` and appends its existing `/api/auth` path. Passing `/api` directly to Better Auth would violate its absolute URL contract. No public hostname or port is embedded in the production bundle, and setting a Vite variable on a running container does not reconfigure compiled JavaScript.
+
+Development keeps its explicit `VITE_API_URL=http://localhost:3000`: business requests retain their original paths and auth retains `/api/auth`, with credentials included in both modes. Local Vite still loads the root `.env`; it is excluded from Docker builds. The production Dockerfile accepts no `VITE_API_URL` build argument.
+
+| Public production path | Destination |
+| --- | --- |
+| `/api/auth`, `/api/auth/*` | API, complete path preserved |
+| `/api/*` | API, only the initial `/api/` removed |
+| `/api` | API public root `/` |
+| `/assets/*` | Static asset or HTTP 404 |
+| Other paths, including `/applications/:id` | Static file or SPA `index.html` fallback |
+
+Nest controllers and Better Auth endpoints remain unchanged. API errors stay API responses instead of falling back to HTML. Nginx resolves `api` through Docker DNS with upstream re-resolution, allowing API container replacement. A standalone web container can serve static files without an API but API calls need the Compose network and `api` service.
+
+The existing upstream `resolve` option defers backend DNS resolution until runtime: a missing `api` hostname does not prevent Nginx startup. Static files and SPA routes remain available while the API is missing or stopped; API requests return HTTP 502 rather than the SPA entry point. With a reachable Docker resolver, Nginx discovers the backend when it becomes available without restarting the web container. A standalone container on Docker's default bridge may log DNS errors because Docker's embedded resolver is only available on user-defined networks; this does not block static serving. For a standalone static smoke test:
+
+```sh
+docker run --rm --name nexo-web-standalone -p 127.0.0.1:8080:8080 --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges nexo-web:local
+```
+
+Probe `/`, `/login`, `/applications/example` and the referenced assets with an HTTP CLI. Check that `/api`, `/api/me` and `/api/auth/get-session` return a gateway error without `index.html`. The web service's healthcheck can remain healthy during an API outage because it checks static serving; the Compose dependency still requires a healthy API at initial startup.
+
+The proxy preserves the public Host (including the external port), cookies, Set-Cookie and Origin. It sets `X-Forwarded-Host` from that Host and `X-Forwarded-Proto` from its own scheme, overwrites `X-Forwarded-For`/`X-Real-IP` with the connecting client address, and clears the client-supplied `Forwarded` header. It is the public edge of this topology. Do not deploy another proxy in front without reviewing this trust boundary. Better Auth continues to use its explicit configured public URL and trusted origin; CSRF/origin checks and HttpOnly/SameSite cookie settings remain enabled. No broad Express proxy trust or origin bypass is introduced.
+
+`client_max_body_size 6m` permits a 5,000,000-byte resume plus multipart overhead. The backend continues to enforce the exact decimal file limit; a file of 5,000,001 bytes must be rejected even if its request fits Nginx's ceiling. Requests larger than 6 MiB are rejected by Nginx itself.
+
+### CLI validation and portability
+
+Use a disposable project and new production volume to verify empty-database migrations, sign-up/sign-in/session/sign-out with a cookie jar, protected business routes, rejection of untrusted origins, and multipart uploads at 5,000,000 and 5,000,001 bytes. Also verify SPA fallback, asset MIME types, missing assets, API errors, and persistence after restarting services. Inspect application image users/security settings and absence of API/database port publication. Use HTTP CLI tools or Node fetch; no browser automation is required.
+
+To reuse the **same** web image on another port, update `PRODUCTION_HTTP_PORT` and `PRODUCTION_ORIGIN` together (for example to `8081` and `http://localhost:8081`) in the local environment file, then run:
+
+```sh
+docker compose --env-file .env.production -f compose.production.yaml up -d --no-build --wait
+```
+
+The API is recreated with the new trusted origin and auth base URL; the web image is unchanged. Compare the web container image ID before/after with `docker inspect`, and repeat the HTTP auth probes through the new port. The automated web tests cover runtime URL resolution on multiple origins with the actual Better Auth client and business clients; HTTP probes do not execute the built React bundle.
+
+Run resource-intensive image builds, tests and application builds sequentially. Visual layout, responsiveness and interactive browser flows require manual user validation. Comprehensive container validation belongs to cycle 9.5; CI/CD, GHCR publication and external hosting are not implemented here.
 
 ## Lint and control-flow braces
 

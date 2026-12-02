@@ -1,3 +1,5 @@
+import { apiURL } from '../../lib/api-url'
+
 export interface Resume {
   id: string
   fileName: string
@@ -15,7 +17,7 @@ export class ResumeRequestError extends Error {
 }
 
 async function request(path: string, options: RequestInit, signal: AbortSignal) {
-  const response = await fetch(new URL(`/resumes${path}`, import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL(`/resumes${path}`), {
     ...options,
     credentials: 'include',
     signal,

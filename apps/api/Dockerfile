@@ -28,6 +28,13 @@ FROM manifests AS production-dependencies
 RUN npm ci --workspace @nexo/api --include-workspace-root=false --omit=dev --omit=optional --ignore-scripts \
     && mkdir -p apps/api/node_modules
 
+FROM build AS migrations
+
+ENV HOME=/tmp
+WORKDIR /app/apps/api
+USER node
+CMD ["node", "../../node_modules/prisma/build/index.js", "migrate", "deploy"]
+
 FROM base AS runtime
 
 ENV NODE_ENV=production

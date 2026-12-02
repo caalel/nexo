@@ -1,3 +1,5 @@
+import { apiURL } from '../../lib/api-url'
+
 export interface Opportunity {
   id: string
   title: string
@@ -16,7 +18,7 @@ export interface CreateOpportunityInput {
 }
 
 export async function listOpportunities(signal: AbortSignal): Promise<Opportunity[]> {
-  const response = await fetch(new URL('/opportunities', import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL('/opportunities'), {
     method: 'GET',
     credentials: 'include',
     signal,
@@ -30,7 +32,7 @@ export async function listOpportunities(signal: AbortSignal): Promise<Opportunit
 }
 
 export async function createOpportunity(input: CreateOpportunityInput): Promise<Opportunity> {
-  const response = await fetch(new URL('/opportunities', import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL('/opportunities'), {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -45,7 +47,7 @@ export async function createOpportunity(input: CreateOpportunityInput): Promise<
 }
 
 export async function updateOpportunity(id: string, input: CreateOpportunityInput): Promise<Opportunity> {
-  const response = await fetch(new URL(`/opportunities/${encodeURIComponent(id)}`, import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL(`/opportunities/${encodeURIComponent(id)}`), {
     method: 'PATCH',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -60,7 +62,7 @@ export async function updateOpportunity(id: string, input: CreateOpportunityInpu
 }
 
 export async function archiveOpportunity(id: string, archiveReason: string | null): Promise<Opportunity> {
-  const response = await fetch(new URL(`/opportunities/${encodeURIComponent(id)}/archive`, import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL(`/opportunities/${encodeURIComponent(id)}/archive`), {
     method: 'PATCH',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -75,7 +77,7 @@ export async function archiveOpportunity(id: string, archiveReason: string | nul
 }
 
 export async function reopenOpportunity(id: string): Promise<Opportunity> {
-  const response = await fetch(new URL(`/opportunities/${encodeURIComponent(id)}/reopen`, import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL(`/opportunities/${encodeURIComponent(id)}/reopen`), {
     method: 'PATCH',
     credentials: 'include',
   })
@@ -88,7 +90,7 @@ export async function reopenOpportunity(id: string): Promise<Opportunity> {
 }
 
 export async function deleteOpportunity(id: string): Promise<void> {
-  const response = await fetch(new URL(`/opportunities/${encodeURIComponent(id)}`, import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL(`/opportunities/${encodeURIComponent(id)}`), {
     method: 'DELETE',
     credentials: 'include',
   })
