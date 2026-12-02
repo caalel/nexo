@@ -8,6 +8,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('restores the test API URL after an environment override', () => {
+  vi.stubEnv('VITE_API_URL', 'http://localhost:9999')
+  vi.unstubAllEnvs()
+
+  expect(import.meta.env.VITE_API_URL).toBe('http://localhost:3000')
+})
+
 it.each([
   [undefined, 'http://localhost:8080', 'http://localhost:8080/api'],
   ['', 'http://localhost:8081', 'http://localhost:8081/api'],
