@@ -56,15 +56,17 @@
 - Do not open, launch, control, or interact with browsers, including Google Chrome.
 - Do not use DevTools, browser automation, or similar tools for visual inspection or manual testing, or capture screenshots yourself to validate interfaces.
 - Visual checks, responsiveness checks, and manual flow validation belong exclusively to the user; report any required manual validation in the final response without attempting it.
-- Run existing automated tests through the project's CLI commands, along with lint, TypeScript checks, and builds.
 
 ## Editing and validation
 - Make targeted edits; preserve working code and avoid unrelated formatting changes.
 - Write text as UTF-8 without BOM and check encoding when editing accented text.
 - Do not rewrite entire files or perform broad replacements for isolated patch or character issues; confirm UTF-8 content and use small edits with stable context, rewriting only for a concrete technical reason.
 - Keep secrets and generated output out of version control.
-- Run the smallest relevant tests during implementation; run required broader checks once after the final changes.
-- Repeat checks only when changes, failures, or unresolved concerns justify it.
+- During implementation and RED/GREEN steps, run only the tests relevant to the change.
+- Reserve the full test suite for major cycle completions, cross-cutting changes, or explicit requests.
+- Run complete validation only once at the end of the task; repeat only checks affected by subsequent changes.
+- Documentation-only changes do not require tests, lint, type checking, or builds.
+- Run Docker builds only when they are necessary for the task.
 - Use the actual package scripts for tests, builds, linting, and type checking.
 - On this Windows Codex environment, API Vitest commands need execution outside the sandbox because its user cannot load the SWC native binding from the existing cache. Request that execution up front; if unavailable, report the tests as blocked rather than changing dependencies or test configuration.
 - Review the final files and diff against the request, not just successful test output.
