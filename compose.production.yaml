@@ -32,10 +32,7 @@ services:
 
   migrations:
     <<: *app-security
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
-      target: migrations
+    image: ghcr.io/caalel/nexo-migrations:${NEXO_VERSION:-latest}
     environment:
       DATABASE_URL: *database-url
     networks:
@@ -48,10 +45,7 @@ services:
   api:
     <<: *app-security
     restart: unless-stopped
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
-      target: runtime
+    image: ghcr.io/caalel/nexo-api:${NEXO_VERSION:-latest}
     environment:
       DATABASE_URL: *database-url
       BETTER_AUTH_SECRET: ${PRODUCTION_AUTH_SECRET:?Set PRODUCTION_AUTH_SECRET}
@@ -74,9 +68,7 @@ services:
   web:
     <<: *app-security
     restart: unless-stopped
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
+    image: ghcr.io/caalel/nexo-web:${NEXO_VERSION:-latest}
     ports:
       - "127.0.0.1:${PRODUCTION_HTTP_PORT:-8080}:8080"
     networks:
