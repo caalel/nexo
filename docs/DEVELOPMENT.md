@@ -14,7 +14,13 @@ Nest retains `deleteOutDir: true`: starting development cleans only `dist-dev`, 
 
 Restart any development process started before this configuration change to use the new output directory. An already running watcher keeps the old configuration until restarted and can still write to `dist`.
 
-Production consumers, including deployment builds and `db:check`, continue to use `dist`. The development `compose.yaml` runs PostgreSQL only. The separate `compose.production.yaml` builds and integrates the existing API and web Dockerfiles with PostgreSQL and a migration job; there is no CI/CD pipeline.
+Production consumers, including deployment builds and `db:check`, continue to use `dist`. The development `compose.yaml` runs PostgreSQL only. The separate `compose.production.yaml` runs published API, web and migration images with PostgreSQL; `compose.build.yaml` adds local build configuration.
+
+## Continuous integration and delivery
+
+GitHub Actions runs `.github/workflows/ci-cd.yml` for pull requests targeting `main` and pushes to `main`. The checks and PostgreSQL 18 integration jobs run independently; the Docker job runs after both pass, builds and validates the production images, reports logs on failure and removes its containers, networks and volumes. A successful push to `main` publishes the validated images to GHCR with `sha-<full commit SHA>` tags. Main publication is serialized, and `latest` is updated only if the commit is still the head of `main`. Pull requests never publish. Test credentials are disposable. The workflow uses Node 24, npm 11.21.1 and the root lockfile for installation and npm caching.
+
+The Docker job's concurrency group may replace an older pending run when another run is queued, even with `cancel-in-progress: false`; a running job is not cancelled by that setting.
 
 ## Backend container
 
@@ -64,11 +70,20 @@ Keep development running with its existing `.env`, `compose.yaml`, `npm run dev:
 cp .env.production.example .env.production
 # Edit .env.production with disposable local credentials and the intended public origin.
 docker compose --env-file .env.production -f compose.production.yaml config --quiet
-docker compose --env-file .env.production -f compose.production.yaml build migrations
-docker compose --env-file .env.production -f compose.production.yaml build api
-docker compose --env-file .env.production -f compose.production.yaml build web
-docker compose --env-file .env.production -f compose.production.yaml up -d --wait
+docker compose --env-file .env.production -f compose.production.yaml pull
+docker compose --env-file .env.production -f compose.production.yaml up -d --no-build --wait
 ```
+
+Set `NEXO_VERSION` in `.env.production` to `latest` or `sha-<full commit SHA>` to select all three published images. Prefer a SHA tag for a consistent set of images: `latest` is updated separately for each image. Pulling private GHCR packages requires an account with access and a registry login. A SHA tag identifies the commit by convention; registry tags are not immutable. The first run requires published images to exist.
+
+To build and run local images instead, choose a distinct tag and use both Compose files. The build override uses `pull_policy: build` for the three application images:
+
+```sh
+export NEXO_VERSION=local
+docker compose --env-file .env.production -f compose.production.yaml -f compose.build.yaml up -d --build --wait
+```
+
+In PowerShell, use `$env:NEXO_VERSION = 'local'` instead of `export`. Unset the shell variable to return to the version in `.env.production`. Local build labels use `GITHUB_SHA` when supplied and `unknown` otherwise; the CI sets it to the validated commit.
 
 On PowerShell, use `Copy-Item .env.production.example .env.production`. Fill the empty `PRODUCTION_POSTGRES_PASSWORD` and `PRODUCTION_AUTH_SECRET` fields with independently generated credentials. Run the following command twice and use a different output for each field:
 
@@ -108,7 +123,7 @@ Stopping or running `down` preserves database data. `down --volumes` destroys th
 
 The API Dockerfile's dedicated `migrations` target inherits the build stage with the exact Prisma CLI and dependencies installed by root-lockfile `npm ci`. It includes Prisma configuration, schema and historical migrations and runs the installed CLI directly with `prisma migrate deploy`; no startup package download, `npx`, `db push` or CLI in the final API image is needed. It runs as `node`, with its cache/home under writable `/tmp`.
 
-The one-shot Compose service runs after PostgreSQL becomes healthy, before the API starts, including for a completely empty database. A failed migration prevents API startup. Subsequent deployments apply only pending migrations. After building a new release, explicitly run the job again before recreating the application services:
+The one-shot Compose service runs after PostgreSQL becomes healthy, before the API starts, including for a completely empty database. A failed migration prevents API startup. Subsequent deployments apply only pending migrations. After selecting and pulling a new release, explicitly run the job again before recreating the application services:
 
 ```sh
 docker compose --env-file .env.production -f compose.production.yaml run --rm migrations
@@ -167,7 +182,7 @@ docker compose --env-file .env.production -f compose.production.yaml up -d --no-
 
 The API is recreated with the new trusted origin and auth base URL; the web image is unchanged. Compare the web container image ID before/after with `docker inspect`, and repeat the HTTP auth probes through the new port. The automated web tests cover runtime URL resolution on multiple origins with the actual Better Auth client and business clients; HTTP probes do not execute the built React bundle.
 
-Run resource-intensive image builds, tests and application builds sequentially. Visual layout, responsiveness and interactive browser flows require manual user validation. Comprehensive container validation belongs to cycle 9.5; CI/CD, GHCR publication and external hosting are not implemented here.
+Run resource-intensive image builds, tests and application builds sequentially. Visual layout, responsiveness and interactive browser flows require manual user validation. Comprehensive container validation belongs to cycle 9.5; external hosting is not implemented here.
 
 ## Lint and control-flow braces
 

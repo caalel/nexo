@@ -7,6 +7,6 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['src/**/*.spec.ts', 'test/**/*.e2e-spec.ts', 'scripts/**/*.spec.mjs'],
-    setupFiles: ['reflect-metadata'],
+    setupFiles: ['reflect-metadata', './test/setup.ts'],
   },
 });

@@ -10,6 +10,13 @@ function configureEnvironment() {
 }
 
 describe('Authentication configuration', () => {
+  it('restores test authentication settings after an environment override', () => {
+    vi.stubEnv('BETTER_AUTH_TRUSTED_ORIGINS', 'http://localhost:9999');
+    vi.unstubAllEnvs();
+
+    expect(getAuthOptions().trustedOrigins).toEqual(['http://localhost:5173']);
+  });
+
   it('enables email/password and HttpOnly cookies for explicit trusted origins', () => {
     configureEnvironment();
     const options = getAuthOptions();

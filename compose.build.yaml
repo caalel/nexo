@@ -1,0 +1,29 @@
+services:
+  migrations:
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migrations
+      labels:
+        org.opencontainers.image.source: https://github.com/caalel/nexo
+        org.opencontainers.image.revision: ${GITHUB_SHA:-unknown}
+
+  api:
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: runtime
+      labels:
+        org.opencontainers.image.source: https://github.com/caalel/nexo
+        org.opencontainers.image.revision: ${GITHUB_SHA:-unknown}
+
+  web:
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      labels:
+        org.opencontainers.image.source: https://github.com/caalel/nexo
+        org.opencontainers.image.revision: ${GITHUB_SHA:-unknown}

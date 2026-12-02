@@ -1,0 +1,127 @@
+name: CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm install --global npm@11.21.1
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: nexo
+          POSTGRES_USER: nexo
+          POSTGRES_PASSWORD: nexo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nexo -d nexo"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      POSTGRES_DB: nexo
+      DATABASE_URL: postgresql://nexo:nexo@localhost:5432/nexo?schema=public
+      TEST_DATABASE_URL: postgresql://nexo:nexo@localhost:5432/nexo_test?schema=public
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm install --global npm@11.21.1
+      - run: npm ci
+      - run: touch .env
+      - run: npm run test:integration --workspace @nexo/api
+
+  docker:
+    needs: [checks, integration]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: ${{ github.workflow }}-docker-${{ github.event_name == 'push' && 'main' || github.run_id }}
+      cancel-in-progress: false
+    env:
+      COMPOSE_DISABLE_ENV_FILE: 1
+      NEXO_VERSION: sha-${{ github.sha }}
+      PRODUCTION_POSTGRES_DB: nexo_ci
+      PRODUCTION_POSTGRES_USER: nexo_ci
+      PRODUCTION_POSTGRES_PASSWORD: nexo_ci_disposable_password
+      PRODUCTION_AUTH_SECRET: nexo_ci_disposable_auth_secret_at_least_32_characters
+      PRODUCTION_HTTP_PORT: 8080
+      PRODUCTION_ORIGIN: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build production images
+        run: docker compose -p nexo-ci -f compose.production.yaml -f compose.build.yaml build migrations api web
+      - name: Pull PostgreSQL image
+        run: docker compose -p nexo-ci -f compose.production.yaml -f compose.build.yaml pull postgres
+      - name: Start and wait for production services
+        run: docker compose -p nexo-ci -f compose.production.yaml -f compose.build.yaml up -d --no-build --pull never --wait --wait-timeout 180
+      - name: Log in to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Publish validated images
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for image in nexo-api nexo-web nexo-migrations; do
+            docker push "ghcr.io/caalel/$image:$NEXO_VERSION"
+          done
+          current_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [ "$current_sha" = "$GITHUB_SHA" ]; then
+            for image in nexo-api nexo-web nexo-migrations; do
+              docker tag "ghcr.io/caalel/$image:$NEXO_VERSION" "ghcr.io/caalel/$image:latest"
+              docker push "ghcr.io/caalel/$image:latest"
+            done
+          else
+            echo "Skipping latest: main has advanced."
+          fi
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose -p nexo-ci -f compose.production.yaml -f compose.build.yaml logs --no-color
+      - name: Remove validation resources
+        if: always()
+        run: docker compose -p nexo-ci -f compose.production.yaml -f compose.build.yaml down --volumes --remove-orphans
