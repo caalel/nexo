@@ -123,11 +123,15 @@ it('sends status and timeline requests with escaped IDs, cookies and caller sign
 })
 
 beforeEach(() => {
+  vi.stubEnv('VITE_API_URL', 'http://localhost:3000')
   fetch.mockReset()
   vi.stubGlobal('fetch', fetch)
 })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
 
 it.each([
   { statusCode: 400, error: 'Bad Request', message: dateMessage },

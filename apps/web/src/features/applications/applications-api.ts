@@ -1,3 +1,5 @@
+import { apiURL } from '../../lib/api-url'
+
 export type ApplicationStatus =
   | 'AWAITING_RESPONSE'
   | 'IN_PROGRESS'
@@ -32,7 +34,7 @@ export interface CreateApplicationInput {
 export type UpdateApplicationInput = Partial<Omit<CreateApplicationInput, 'timeZone' | 'resumeId'>>
 
 export async function associateApplicationResume(id: string, resumeId: string | null, signal: AbortSignal): Promise<Application> {
-  const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}/resume`, import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL(`/applications/${encodeURIComponent(id)}/resume`), {
     method: 'PATCH',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -49,7 +51,7 @@ export async function associateApplicationResume(id: string, resumeId: string | 
 }
 
 export async function createApplicationNote(id: string, content: string, signal: AbortSignal): Promise<void> {
-  const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}/notes`, import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL(`/applications/${encodeURIComponent(id)}/notes`), {
     method: 'POST',
     credentials: 'include',
     signal,
@@ -63,7 +65,7 @@ export async function createApplicationNote(id: string, content: string, signal:
 }
 
 export async function updateApplicationNote(id: string, noteId: string, content: string, signal: AbortSignal): Promise<void> {
-  const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}/notes/${encodeURIComponent(noteId)}`, import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL(`/applications/${encodeURIComponent(id)}/notes/${encodeURIComponent(noteId)}`), {
     method: 'PATCH',
     credentials: 'include',
     signal,
@@ -77,7 +79,7 @@ export async function updateApplicationNote(id: string, noteId: string, content:
 }
 
 export async function deleteApplicationNote(id: string, noteId: string, signal: AbortSignal): Promise<void> {
-  const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}/notes/${encodeURIComponent(noteId)}`, import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL(`/applications/${encodeURIComponent(id)}/notes/${encodeURIComponent(noteId)}`), {
     method: 'DELETE', credentials: 'include', signal,
   })
 
@@ -87,7 +89,7 @@ export async function deleteApplicationNote(id: string, noteId: string, signal: 
 }
 
 export async function undoApplicationStatus(id: string, signal: AbortSignal): Promise<Application> {
-  const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}/status/undo`, import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL(`/applications/${encodeURIComponent(id)}/status/undo`), {
     method: 'POST', credentials: 'include', signal,
   })
 
@@ -113,7 +115,7 @@ export interface ApplicationTimelineResponse {
 }
 
 export async function getApplicationTimeline(id: string, signal: AbortSignal): Promise<ApplicationTimelineResponse> {
-  const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}/timeline`, import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL(`/applications/${encodeURIComponent(id)}/timeline`), {
     method: 'GET', credentials: 'include', signal,
   })
 
@@ -125,7 +127,7 @@ export async function getApplicationTimeline(id: string, signal: AbortSignal): P
 }
 
 export async function changeApplicationStatus(id: string, status: ApplicationStatus, signal: AbortSignal): Promise<Application> {
-  const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}/status`, import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL(`/applications/${encodeURIComponent(id)}/status`), {
     method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ status }), signal,
   })
@@ -147,7 +149,7 @@ export class ApplicationMutationError extends Error {
 }
 
 export async function updateApplication(id: string, input: UpdateApplicationInput, signal: AbortSignal): Promise<Application> {
-  const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}`, import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL(`/applications/${encodeURIComponent(id)}`), {
     method: 'PATCH',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -175,7 +177,7 @@ export async function updateApplication(id: string, input: UpdateApplicationInpu
 }
 
 export async function deleteApplication(id: string, signal: AbortSignal): Promise<void> {
-  const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}`, import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL(`/applications/${encodeURIComponent(id)}`), {
     method: 'DELETE',
     credentials: 'include',
     signal,
@@ -191,7 +193,7 @@ export async function deleteApplication(id: string, signal: AbortSignal): Promis
 }
 
 export async function createApplication(input: CreateApplicationInput, signal?: AbortSignal): Promise<Application> {
-  const response = await fetch(new URL('/applications', import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL('/applications'), {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -210,7 +212,7 @@ export async function createApplication(input: CreateApplicationInput, signal?: 
 }
 
 export async function listApplications(signal: AbortSignal): Promise<Application[]> {
-  const response = await fetch(new URL('/applications', import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL('/applications'), {
     method: 'GET',
     credentials: 'include',
     signal,
@@ -224,7 +226,7 @@ export async function listApplications(signal: AbortSignal): Promise<Application
 }
 
 export async function getApplication(id: string, signal: AbortSignal): Promise<Application | null> {
-  const response = await fetch(new URL(`/applications/${encodeURIComponent(id)}`, import.meta.env.VITE_API_URL), {
+  const response = await fetch(apiURL(`/applications/${encodeURIComponent(id)}`), {
     method: 'GET',
     credentials: 'include',
     signal,

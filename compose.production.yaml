@@ -1,0 +1,101 @@
+name: nexo-production
+
+x-database-url: &database-url postgresql://${PRODUCTION_POSTGRES_USER:?Set PRODUCTION_POSTGRES_USER}:${PRODUCTION_POSTGRES_PASSWORD:?Set PRODUCTION_POSTGRES_PASSWORD}@postgres:5432/${PRODUCTION_POSTGRES_DB:?Set PRODUCTION_POSTGRES_DB}?schema=public
+
+x-app-security: &app-security
+  read_only: true
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,mode=1777
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PRODUCTION_POSTGRES_DB:?Set PRODUCTION_POSTGRES_DB}
+      POSTGRES_USER: ${PRODUCTION_POSTGRES_USER:?Set PRODUCTION_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${PRODUCTION_POSTGRES_PASSWORD:?Set PRODUCTION_POSTGRES_PASSWORD}
+    volumes:
+      - production_postgres_data:/var/lib/postgresql
+    networks:
+      - production
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  migrations:
+    <<: *app-security
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migrations
+    environment:
+      DATABASE_URL: *database-url
+    networks:
+      - production
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *app-security
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: runtime
+    environment:
+      DATABASE_URL: *database-url
+      BETTER_AUTH_SECRET: ${PRODUCTION_AUTH_SECRET:?Set PRODUCTION_AUTH_SECRET}
+      BETTER_AUTH_URL: ${PRODUCTION_ORIGIN:?Set PRODUCTION_ORIGIN to the public HTTP(S) origin}
+      BETTER_AUTH_TRUSTED_ORIGINS: ${PRODUCTION_ORIGIN:?Set PRODUCTION_ORIGIN to the public HTTP(S) origin}
+    networks:
+      - production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => { if (!r.ok) { process.exit(1); } }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  web:
+    <<: *app-security
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "127.0.0.1:${PRODUCTION_HTTP_PORT:-8080}:8080"
+    networks:
+      - edge
+      - production
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+networks:
+  edge:
+  production:
+    internal: true
+
+volumes:
+  production_postgres_data:
