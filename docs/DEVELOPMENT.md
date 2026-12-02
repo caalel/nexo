@@ -14,7 +14,11 @@ Nest retains `deleteOutDir: true`: starting development cleans only `dist-dev`, 
 
 Restart any development process started before this configuration change to use the new output directory. An already running watcher keeps the old configuration until restarted and can still write to `dist`.
 
-Production consumers, including deployment builds and `db:check`, continue to use `dist`. The development `compose.yaml` runs PostgreSQL only. The separate `compose.production.yaml` builds and integrates the existing API and web Dockerfiles with PostgreSQL and a migration job; there is no CI/CD pipeline.
+Production consumers, including deployment builds and `db:check`, continue to use `dist`. The development `compose.yaml` runs PostgreSQL only. The separate `compose.production.yaml` builds and integrates the existing API and web Dockerfiles with PostgreSQL and a migration job.
+
+## Continuous integration
+
+GitHub Actions runs `.github/workflows/ci.yml` for pull requests targeting `main` and pushes to `main`. Independent Ubuntu jobs run lint, type checking, unit tests and builds, and API integration tests against PostgreSQL 18. The integration job uses disposable credentials and the existing test database preparation and migration hook. Obsolete pull request runs are cancelled; main branch runs remain independent. The workflow uses Node 24, npm 11.21.1 and the root lockfile for installation and npm caching.
 
 ## Backend container
 
@@ -167,7 +171,7 @@ docker compose --env-file .env.production -f compose.production.yaml up -d --no-
 
 The API is recreated with the new trusted origin and auth base URL; the web image is unchanged. Compare the web container image ID before/after with `docker inspect`, and repeat the HTTP auth probes through the new port. The automated web tests cover runtime URL resolution on multiple origins with the actual Better Auth client and business clients; HTTP probes do not execute the built React bundle.
 
-Run resource-intensive image builds, tests and application builds sequentially. Visual layout, responsiveness and interactive browser flows require manual user validation. Comprehensive container validation belongs to cycle 9.5; CI/CD, GHCR publication and external hosting are not implemented here.
+Run resource-intensive image builds, tests and application builds sequentially. Visual layout, responsiveness and interactive browser flows require manual user validation. Comprehensive container validation belongs to cycle 9.5; GHCR publication and external hosting are not implemented here.
 
 ## Lint and control-flow braces
 
