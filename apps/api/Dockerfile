@@ -7,6 +7,11 @@ RUN apt-get update \
 
 WORKDIR /app
 
+FROM base AS system-sources
+
+COPY scripts/licenses/debian.sh /tmp/nexo-debian-sources.sh
+RUN sh /tmp/nexo-debian-sources.sh
+
 FROM base AS manifests
 
 RUN npm install --global npm@11.21.1 && npm cache clean --force
@@ -30,6 +35,9 @@ RUN npm ci --workspace @nexo/api --include-workspace-root=false --omit=dev --omi
 
 FROM build AS migrations
 
+COPY --from=system-sources /usr/share/nexo/sources/ /usr/share/nexo/sources/
+COPY LICENSE /app/LICENSE
+COPY apps/api/third-party-licenses.txt /app/third-party-licenses.txt
 ENV HOME=/tmp
 WORKDIR /app/apps/api
 USER node
@@ -40,10 +48,12 @@ FROM base AS runtime
 ENV NODE_ENV=production
 ENV PORT=3000
 
+COPY --from=system-sources /usr/share/nexo/sources/ /usr/share/nexo/sources/
 COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY --from=production-dependencies /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=production-dependencies /app/apps/api/package.json ./apps/api/package.json
 COPY --from=build /app/apps/api/dist ./apps/api/dist
+COPY LICENSE ./LICENSE
 
 WORKDIR /app/apps/api
 USER node

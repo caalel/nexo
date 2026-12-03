@@ -2,11 +2,17 @@
 **
 !package.json
 !package-lock.json
+!LICENSE
+!scripts/
+scripts/*
+!scripts/licenses/
+!scripts/licenses/*.sh
 !apps/
 apps/*
 !apps/api/
 apps/api/*
 !apps/api/package.json
+!apps/api/third-party-licenses.txt
 !apps/api/nest-cli.json
 !apps/api/tsconfig.json
 !apps/api/tsconfig.build.json

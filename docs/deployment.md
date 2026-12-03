@@ -8,6 +8,10 @@ GitHub Actions runs `.github/workflows/ci-cd.yml` for pull requests targeting `m
 
 The Docker job's concurrency group may replace an older pending run when another run is queued, even with `cancel-in-progress: false`; a running job is not cancelled by that setting.
 
+### Third-party licenses
+
+All three Docker images include third-party license notices and corresponding system package sources. Source archives are generated during the build and stored in `/usr/share/nexo/sources/`. They can be extracted using `docker cp` from a container created from the corresponding image.
+
 ## Backend container
 
 Build from the repository root:
