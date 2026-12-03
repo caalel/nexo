@@ -2,6 +2,8 @@
 
 For local development see [development](development.md). For application and database structure see [architecture](architecture.md).
 
+To run Nexo using the public images without cloning the repository, start with [Local production Compose](#local-production-compose).
+
 ## Continuous integration and delivery
 
 GitHub Actions runs `.github/workflows/ci-cd.yml` for pull requests targeting `main` and pushes to `main`. The checks and PostgreSQL 18 integration jobs run independently; the Docker job runs after both pass, builds and validates the production images, reports logs on failure and removes its containers, networks and volumes. A successful push to `main` publishes the validated images to GHCR with `sha-<full commit SHA>` tags. Main publication is serialized. The workflow checks the head of `main` before publishing `latest`; the check and subsequent image pushes are not atomic, so `main` can advance during publication. Pull requests never publish. Test credentials are disposable. The workflow uses Node 24, npm 11.21.1 and the root lockfile for installation and npm caching.
@@ -30,7 +32,7 @@ The database must be reachable from the container: `localhost` refers to the con
 
 Production uses a separate project (`nexo-production`), an internal network, a project-scoped `production_postgres_data` volume, and `PRODUCTION_*` variables that cannot accidentally reuse the development database variables.
 
-To run the published images without cloning the repository, obtain `compose.production.yaml` and `.env.production.example` from the commit corresponding to the selected image version and place them together in a directory with Docker and Docker Compose available. For `latest`, the files on `main` may differ from the currently published images. No Dockerfiles, source tree, local build override or Prisma files are required: migrations are included in the published migration image.
+To run the public images without cloning the repository, download [compose.production.yaml](https://raw.githubusercontent.com/caalel/nexo/main/compose.production.yaml) and [.env.production.example](https://raw.githubusercontent.com/caalel/nexo/main/.env.production.example) into the same directory with Docker and Docker Compose available. For a specific image version, obtain both files from the corresponding commit instead; for `latest`, the files on `main` may differ from the currently published images. No Dockerfiles, source tree, local build override or Prisma files are required: migrations are included in the published migration image.
 
 ```sh
 cp .env.production.example .env.production
@@ -50,7 +52,7 @@ The real `.env.production` is ignored by Git, and `.dockerignore` excludes `.env
 
 Configure the origin and host port together: for `PRODUCTION_HTTP_PORT=8081`, use `PRODUCTION_ORIGIN=http://localhost:8081`. Use HTTP for this local topology and do not add a path or trailing slash to the origin. Their correspondence must be checked manually; it is not validated automatically.
 
-Set `NEXO_VERSION` in `.env.production` to `latest` or `sha-<full commit SHA>` to select all three published images. Prefer a SHA tag for a consistent set: `latest` is updated separately for each image. Tags are not immutable. Pulling private GHCR packages requires an authorized account and registry login; published images must exist.
+Set `NEXO_VERSION` in `.env.production` to `latest` or `sha-<full commit SHA>` to select all three published images. Prefer a SHA tag for a consistent set: `latest` is updated separately for each image. Tags are not immutable.
 
 After configuring the environment, check it, pull the images and start the stack:
 

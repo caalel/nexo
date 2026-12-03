@@ -1,6 +1,7 @@
 # Nexo
 
 [![CI/CD](https://github.com/caalel/nexo/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/caalel/nexo/actions/workflows/ci-cd.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Nexo is a web application for organizing job opportunities and tracking applications, their history, and the resumes used for them.
 
@@ -69,13 +70,13 @@ Nexo is a web application for organizing job opportunities and tracking applicat
 
 ## Quick Start
 
-Run the published images locally with Docker and Docker Compose; cloning the repository is not required. The links to [compose.production.yaml](https://raw.githubusercontent.com/caalel/nexo/main/compose.production.yaml) and [.env.production.example](https://raw.githubusercontent.com/caalel/nexo/main/.env.production.example) point to `main`, which may differ from the published `latest` images. For a specific image version, obtain both files from the corresponding commit instead. Place them together in one directory, then:
+Run the public images locally with Docker and Docker Compose; cloning the repository is not required. Download [compose.production.yaml](https://raw.githubusercontent.com/caalel/nexo/main/compose.production.yaml) and [.env.production.example](https://raw.githubusercontent.com/caalel/nexo/main/.env.production.example) into the same directory. These links point to `main`, which may differ from the published `latest` images. For a specific image version, obtain both files from the corresponding commit instead. Then:
 
 ```sh
 cp .env.production.example .env.production
 ```
 
-Set `PRODUCTION_POSTGRES_PASSWORD` and `PRODUCTION_AUTH_SECRET` to independently generated credentials in `.env.production`. Use an alphanumeric database password and an authentication secret of at least 32 characters. Select `NEXO_VERSION=latest` or a `sha-<full commit SHA>` image tag; a SHA tag is preferred for a consistent image set. Private GHCR packages require an authorized registry login.
+Set `PRODUCTION_POSTGRES_PASSWORD` and `PRODUCTION_AUTH_SECRET` to independently generated credentials in `.env.production`. Use an alphanumeric database password and an authentication secret of at least 32 characters. Select `NEXO_VERSION=latest` or a `sha-<full commit SHA>` image tag; a SHA tag is preferred for a consistent image set.
 
 Optionally, generate credentials with the following command, running it twice and using a different output for each field. Node.js is needed for this command, but not to run the published images; another secure random generator can also be used.
 
@@ -148,3 +149,7 @@ The root test command runs the workspace unit and component suites; API integrat
 - [Development](docs/development.md)
 - [Deployment](docs/deployment.md)
 - [Frontend](docs/frontend.md)
+
+## License
+
+Nexo is licensed under the [MIT License](LICENSE).
