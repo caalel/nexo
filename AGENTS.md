@@ -6,7 +6,7 @@
 - Treat repository files and installed tooling as the source of truth.
 - Keep changes within the task; investigate conflicts before changing established behavior.
 - Read only the code and documentation needed for the task; batch independent reads and checks.
-- Before creating or modifying interfaces, visual components, styles, or tokens, consult [docs/DESIGN.md](docs/DESIGN.md) for visual identity, typography, colors, component treatment, accessibility, and responsive design decisions; distinguish proposed guidance from the currently implemented frontend.
+- Before creating or modifying interfaces, visual components, styles, or tokens, consult [docs/frontend.md](docs/frontend.md) for visual identity, typography, colors, component treatment, accessibility, and responsive design decisions; distinguish proposed guidance from the currently implemented frontend.
 
 ## Repository
 - Use npm workspaces: `apps/web` (React, TypeScript, Vite) and `apps/api` (NestJS, TypeScript).
