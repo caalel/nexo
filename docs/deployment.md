@@ -26,7 +26,7 @@ The database must be reachable from the container: `localhost` refers to the con
 
 Production uses a separate project (`nexo-production`), an internal network, a project-scoped `production_postgres_data` volume, and `PRODUCTION_*` variables that cannot accidentally reuse the development database variables.
 
-To run the published images without cloning the repository, obtain `compose.production.yaml` and `.env.production.example` from the same release and place them together in a directory with Docker and Docker Compose available. No Dockerfiles, source tree, local build override or Prisma files are required: migrations are included in the published migration image.
+To run the published images without cloning the repository, obtain `compose.production.yaml` and `.env.production.example` from the commit corresponding to the selected image version and place them together in a directory with Docker and Docker Compose available. For `latest`, the files on `main` may differ from the currently published images. No Dockerfiles, source tree, local build override or Prisma files are required: migrations are included in the published migration image.
 
 ```sh
 cp .env.production.example .env.production

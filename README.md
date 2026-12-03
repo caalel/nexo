@@ -9,7 +9,7 @@ Nexo is a web application for organizing job opportunities and tracking applicat
 ### Opportunities & Applications
 
 - **Opportunity management:** save jobs, search by title or company, and archive them with an optional reason or reopen them later.
-- **Application tracking:** create applications directly or from saved opportunities, filter them by status, and review active applications and recent activity on the dashboard.
+- **Application tracking:** create applications directly or from saved opportunities, filter them by status, and review active and recent applications on the dashboard.
 
 ### Application History & Resume Management
 
@@ -69,7 +69,7 @@ Nexo is a web application for organizing job opportunities and tracking applicat
 
 ## Quick Start
 
-Run the published images locally with Docker and Docker Compose; cloning the repository is not required. The links to [compose.production.yaml](https://raw.githubusercontent.com/caalel/nexo/main/compose.production.yaml) and [.env.production.example](https://raw.githubusercontent.com/caalel/nexo/main/.env.production.example) point to `main`. To use a specific image version, obtain both files from the corresponding commit instead. Place them together in one directory, then:
+Run the published images locally with Docker and Docker Compose; cloning the repository is not required. The links to [compose.production.yaml](https://raw.githubusercontent.com/caalel/nexo/main/compose.production.yaml) and [.env.production.example](https://raw.githubusercontent.com/caalel/nexo/main/.env.production.example) point to `main`, which may differ from the published `latest` images. For a specific image version, obtain both files from the corresponding commit instead. Place them together in one directory, then:
 
 ```sh
 cp .env.production.example .env.production
