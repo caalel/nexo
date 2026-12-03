@@ -31,9 +31,10 @@ while read -r origin commit version; do
     mkdir -p "$directory"
     # These base-image packages come from main. An upstream move fails the build
     # instead of silently publishing a binary without its corresponding source.
-    url="https://gitlab.alpinelinux.org/alpine/aports/-/archive/$commit/aports-$commit.tar.gz?path=main/$origin"
+    url="https://codeload.github.com/alpinelinux/aports/tar.gz/$commit"
     curl --fail --location --retry 3 "$url" -o /tmp/nexo-aport.tar.gz
-    tar -xzf /tmp/nexo-aport.tar.gz -C "$directory" --strip-components=3
+    tar -xzf /tmp/nexo-aport.tar.gz -C "$directory" --strip-components=3 \
+        "aports-$commit/main/$origin"
     (
         cd "$directory"
         actual=$(sh -c '. ./APKBUILD; printf "%s-r%s" "$pkgver" "$pkgrel"')
