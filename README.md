@@ -95,6 +95,14 @@ Open `http://localhost:8080`. If changing the port, update both `PRODUCTION_HTTP
 
 Requirements: Node.js `^22.12.0`, `^24.0.0`, or `>=26.0.0`; npm 11.21.1; and Docker Compose for PostgreSQL.
 
+Check the installed versions and install the required npm version if needed:
+
+```sh
+node --version
+npm --version
+npm install --global npm@11.21.1
+```
+
 ```sh
 git clone https://github.com/caalel/nexo.git
 cd nexo
